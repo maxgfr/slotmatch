@@ -4,7 +4,7 @@ import type { Meeting, Requirement } from "../../core/model";
 import { planBatch, type BatchResult } from "../../core/planner";
 import { newId } from "../../core/store";
 import { href } from "../router";
-import { download, fmtMinutes, isoDate, useSessionState, useStore } from "../state";
+import { download, fmtMinutes, isoDate, notBefore, NumberInput, useSessionState, useStore } from "../state";
 import { bookingTitle, defaultRequirements, formRange, formWindow, RequirementsEditor, SlotCard, WhenFields, type WhenForm } from "./Match";
 
 interface PlannerForm extends WhenForm {
@@ -28,22 +28,22 @@ export function PlannerPage() {
     requirements: null,
     cap: 2,
     title: "",
-  }));
+  }), notBefore(isoDate(Date.now(), tz)));
   const [result, setResult] = useState<{ plan: BatchResult; meetings: Meeting[] } | null>(null);
-  const [booked, setBooked] = useState(false);
   const set = (patch: Partial<PlannerForm>) => {
     setForm((f) => ({ ...f, ...patch }));
     setResult(null);
   };
 
   const externals = state.people.filter((p) => p.kind === "external");
-  const candidates = form.candidates ?? externals.filter((p) => p.tags.includes("candidate")).map((p) => p.id);
+  // Someone deleted since the last visit no longer counts.
+  const candidates =
+    form.candidates?.filter((id) => externals.some((p) => p.id === id)) ?? externals.filter((p) => p.tags.includes("candidate")).map((p) => p.id);
   const requirements = form.requirements ?? defaultRequirements(state.people, false);
   const run = () => {
-    setBooked(false);
     const plan = planBatch(
       {
-        candidates: candidates.filter((id) => state.people.some((p) => p.id === id)),
+        candidates,
         requirements,
         durationMin: form.durationMin,
         bufferMin: form.bufferMin,
@@ -117,7 +117,7 @@ export function PlannerPage() {
             <div className="form-grid compact">
               <label>
                 Max interviews per person per day
-                <input type="number" min={0} max={12} value={form.cap} onChange={(e) => set({ cap: Math.max(0, Number(e.target.value) || 0) })} />
+                <NumberInput min={0} max={12} value={form.cap} onChange={(cap) => set({ cap })} />
               </label>
               <label>
                 Title
@@ -136,10 +136,14 @@ export function PlannerPage() {
             <PlanResult
               plan={result.plan}
               meetings={result.meetings}
-              booked={booked}
+              booked={result.meetings.every((m) => state.meetings.some((x) => x.id === m.id))}
               onBook={() => {
-                update((s) => ({ ...s, meetings: [...s.meetings, ...result.meetings] }));
-                setBooked(true);
+                const { length } = result.meetings;
+                const booking = new Set(result.meetings.map((m) => m.id));
+                update(
+                  (s) => ({ ...s, meetings: [...s.meetings.filter((m) => !booking.has(m.id)), ...result.meetings] }),
+                  `Booked ${length} ${length === 1 ? "interview" : "interviews"}.`,
+                );
               }}
               requirements={requirements}
             />

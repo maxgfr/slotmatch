@@ -201,7 +201,7 @@ export function CalendarPage() {
               </label>
             </div>
             <p className="muted small">
-              {opts.tag ? `People tagged “${opts.tag}”` : "Everyone"}: names, tags, absences and meeting titles. Weekly hours, exceptions and imported
+              {opts.tag ? `People tagged “${opts.tag}”` : "Everyone"}: names, emails, tags, absences with their notes, and meeting titles. Weekly hours, exceptions and imported
               calendars are never shared.
             </p>
             <div className="actions">

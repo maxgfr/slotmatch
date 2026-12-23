@@ -9,6 +9,8 @@ import { PlannerPage } from "./pages/Planner";
 import { RequestsPage } from "./pages/Requests";
 import { RespondPage } from "./pages/Respond";
 import { SettingsPage } from "./pages/Settings";
+import { useEffect } from "react";
+import { UNREADABLE_KEY } from "../core/store";
 import { href, useRoute } from "./router";
 import { StoreProvider, useStore } from "./state";
 import { applyUpdate, useUpdateStatus } from "./update";
@@ -23,16 +25,18 @@ const NAV = [
   { path: "settings", label: "Settings" },
 ];
 
+const STANDALONE: Record<string, string> = { respond: "Your availability", "calendar-view": "Team calendar", import: "Answer" };
+
 function Shell() {
   const route = useRoute();
-  const { state, saved, preservedAs } = useStore();
+  const { state, saved, preserved, undoText, undo, undone } = useStore();
   const { status } = useUpdateStatus();
   const section = route.path[0] === "data" ? "settings" : (route.path[0] ?? "people");
 
   let page;
   switch (section) {
     case "people":
-      page = route.path[1] ? <PersonEditPage key={route.path[1]} id={route.path[1]} /> : <PeoplePage />;
+      page = route.path[1] ? <PersonEditPage key={`${route.path[1]} ${undone}`} id={route.path[1]} /> : <PeoplePage />;
       break;
     case "match":
       page = <MatchPage />;
@@ -106,10 +110,20 @@ function Shell() {
           Changes cannot be saved in this browser (storage is full or blocked). Export a backup from Settings.
         </p>
       )}
-      {preservedAs && (
+      {preserved && (
         <p className="banner warn" role="alert">
-          Data saved earlier in this browser could not be read, so slotmatch started empty. The old data was kept in localStorage under
-          “{preservedAs}”.
+          {preserved === "all"
+            ? "Data saved earlier in this browser could not be read, so slotmatch started empty."
+            : "Some of the data saved earlier in this browser could not be read and was left out."}{" "}
+          The old data was kept in localStorage under “{UNREADABLE_KEY}”.
+        </p>
+      )}
+      {undoText && (
+        <p className="banner ok" role="status">
+          {undoText}{" "}
+          <button className="link" onClick={undo}>
+            Undo
+          </button>
         </p>
       )}
       <main id="main" tabIndex={-1}>
@@ -121,6 +135,10 @@ function Shell() {
 
 function Router() {
   const route = useRoute();
+  const page = NAV.find((n) => n.path === (route.path[0] ?? "people"))?.label ?? STANDALONE[route.path[0] ?? ""];
+  useEffect(() => {
+    document.title = page ? `${page} · slotmatch` : "slotmatch";
+  }, [page]);
   // The respondent's page stands alone: no navigation, no access to local data.
   if (route.path[0] === "respond") return <RespondPage key={route.params.get("d") ?? ""} data={route.params.get("d") ?? ""} />;
   // A shared calendar is read-only; local data is only touched if the viewer imports it.

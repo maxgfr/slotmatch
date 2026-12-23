@@ -2,7 +2,7 @@ import { useState } from "react";
 import { zonedTime } from "../../core/expand";
 import { encodeRequest, shareUrl } from "../../core/share";
 import { appBaseUrl, href, navigate } from "../router";
-import { copyText, fmtDay, fmtDuration, isoDate, useSessionState, useStore } from "../state";
+import { copyText, fmtDay, fmtDuration, isoDate, notBefore, NumberInput, useSessionState, useStore } from "../state";
 
 export function RequestsPage() {
   const { state } = useStore();
@@ -12,7 +12,7 @@ export function RequestsPage() {
     from: isoDate(Date.now() + 86_400_000, tz),
     days: 5,
     durationMin: state.settings.defaultDurationMin,
-  }));
+  }), notBefore(isoDate(Date.now(), tz)));
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState(false);
   const [paste, setPaste] = useState("");
@@ -70,7 +70,7 @@ export function RequestsPage() {
             </label>
             <label>
               Days
-              <input type="number" min={1} max={21} value={form.days} onChange={(e) => set({ days: Math.min(21, Math.max(1, Number(e.target.value) || 1)) })} />
+              <NumberInput min={1} max={21} value={form.days} onChange={(days) => set({ days })} />
             </label>
             <label>
               Meeting length

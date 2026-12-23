@@ -4,7 +4,7 @@ import { localParts } from "../../core/expand";
 import type { Person } from "../../core/model";
 import { demoState } from "../../core/store";
 import { href, navigate } from "../router";
-import { allTags, fmtDate, fmtTime, useStore } from "../state";
+import { allTags, fmtDate, fmtHours, fmtTime, useStore } from "../state";
 
 function weeklyHours(p: Person): number {
   return p.weekly.reduce((s, b) => s + (b.endMin - b.startMin), 0) / 60;
@@ -41,7 +41,7 @@ export function PeoplePage() {
             <button className="primary" onClick={() => navigate("/people/new")}>
               Add a person
             </button>
-            <button onClick={() => update((s) => ({ ...demoState(Date.now(), s.settings.timeZone), settings: s.settings }))}>
+            <button onClick={() => update((s) => ({ ...demoState(Date.now(), s.settings.timeZone), meetings: s.meetings, settings: s.settings }))}>
               Load demo data
             </button>
           </div>
@@ -99,7 +99,7 @@ export function PeoplePage() {
                 <span className="avatar" aria-hidden="true" data-kind={p.kind}>
                   {p.name
                     .split(/\s+/)
-                    .map((w) => w[0])
+                    .map((w) => [...w][0])
                     .slice(0, 2)
                     .join("")
                     .toUpperCase()}
@@ -121,7 +121,7 @@ export function PeoplePage() {
                     {local.weekday > 4 ? " (weekend)" : ""}
                   </span>
                   <span className="muted">
-                    {hours ? `${hours} h/week` : answers ? `${answers} upcoming time ranges` : "No availability yet"}
+                    {hours ? `${fmtHours(hours)} h/week` : answers ? `${answers} upcoming time ranges` : "No availability yet"}
                     {p.busy.length ? ` · ${p.busy.length} calendar events` : ""}
                   </span>
                   {away && (

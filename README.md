@@ -22,7 +22,7 @@ Live (once published): https://maxgfr.github.io/slotmatch/
   Results can be booked or downloaded as `.ics`.
 - **Coverage.** A weekly heatmap of how many people are free each half hour, with a minimum-staff slider and a list of the gaps. It can be filtered by tag.
 - **Team calendar.** A month view of everyone's absences and booked meetings, filtered by tag, with a list of who is away and a form to add an absence for anyone. On a phone it reads as an agenda.
-- **Shared calendar.** A read-only link (`…#/calendar-view?d=…`) for one, three or six months: names, tags, absences and meeting titles, never weekly hours, exceptions or imported calendars. The page stands alone; a colleague can import it, which matches people by email then name, creates the missing ones, and adds absences and meetings by id (importing twice changes nothing). The same period downloads as one `.ics` file with meetings, all-day absences and timed half days.
+- **Shared calendar.** A read-only link (`…#/calendar-view?d=…`) for one, three or six months: names, emails, tags, absences with their notes, and meeting titles, never weekly hours, exceptions or imported calendars. The page stands alone; a colleague can import it, which matches people by email then name, creates the missing ones, and adds absences and meetings by id (importing twice changes nothing). The same period downloads as one `.ics` file with meetings, all-day absences and timed half days.
 - **Interview day planner.** Gives every selected candidate one slot with a full panel, without double-booking anyone and within a daily cap per interviewer. It places the most constrained candidate first and backtracks when it hits a dead end. Anyone it cannot place is listed with the reason.
 - **Calendar files.** Import reads Google, Outlook and Apple exports:
   - times in UTC, with `TZID` (including Windows zone names) or all-day;
@@ -35,6 +35,7 @@ Live (once published): https://maxgfr.github.io/slotmatch/
   - **App:** this copy's version, commit and build time, whether a newer version is online, and an **Update now** button that reloads into it (data stays in the browser). A banner also appears on every page when an update is online, and a tab left open checks again when it comes back after 15 minutes.
   - **Health:** checks the browser (storage, link compression, time zones, clipboard) and runs your own data through every path that reads or writes it: reload, JSON backup, availability, share links and `.ics` export. Nothing is changed.
   - Display zone and hours, default meeting length, JSON backup (merge or replace), demo data and reset.
+- **Undo.** Deleting a person or all data, cancelling a meeting, booking a plan or importing anything can be undone for 30 seconds. An edit or an answer not finished yet is kept until the tab is closed.
 
 ## Asking an outsider for their availability
 

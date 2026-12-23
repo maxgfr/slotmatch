@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { isValidTimeZone, zonedTime } from "../../core/expand";
 import { parseIcs } from "../../core/ics";
 import { DAY, type AvailabilityException, type Person, type WeeklyBlock } from "../../core/model";
-import { newId } from "../../core/store";
+import { applyEdit, newId } from "../../core/store";
 import { AbsenceForm, AbsenceLine } from "../AbsenceForm";
 import { href, navigate } from "../router";
-import { browserTimeZone, fmtSlot, isoDate, parseMinutes, TimeZoneSelect, useStore } from "../state";
+import { browserTimeZone, fmtSlot, isoDate, parseMinutes, readSession, TimeZoneSelect, useStore, writeSession } from "../state";
 import { WeekGrid, type Cell } from "../WeekGrid";
 
 const STEP = 30;
@@ -49,17 +49,37 @@ function blankPerson(timeZone: string): Person {
   return { id: newId(), name: "", kind: "member", tags: [], timeZone, weekly: [], exceptions: [], busy: [], absences: [] };
 }
 
+/** An edit not saved yet, kept for this tab: another page or a reload doesn't lose it. */
+interface Unsaved {
+  /** The person as they were when the edit started. */
+  base: Person;
+  draft: Person;
+  tagsText: string;
+}
+
+function startEdit(person: Person): Unsaved {
+  return { base: person, draft: structuredClone(person), tagsText: person.tags.join(", ") };
+}
+
 export function PersonEditPage({ id }: { id: string }) {
   const { state, update } = useStore();
   const isNew = id === "new";
   const existing = state.people.find((p) => p.id === id);
-  const [draft, setDraft] = useState<Person | undefined>(() => (isNew ? blankPerson(browserTimeZone()) : existing && structuredClone(existing)));
-  const [tagsText, setTagsText] = useState(() => draft?.tags.join(", ") ?? "");
-  const [cells, setCells] = useState<Cell[]>(() => blocksToCells(draft?.weekly ?? []));
+  const sessionKey = `draft:${id}`;
+  const [kept] = useState(() => readSession<Unsaved>(sessionKey));
+  const fresh = () => (isNew ? startEdit(blankPerson(browserTimeZone())) : existing && startEdit(existing));
+  const [edit, setEdit] = useState<Unsaved | undefined>(() => kept ?? fresh());
+  const [cells, setCells] = useState<Cell[]>(() => blocksToCells(edit?.draft.weekly ?? []));
+  const [showKept, setShowKept] = useState(kept !== null);
   const [icsNote, setIcsNote] = useState<{ text: string; warnings: string[] } | null>(null);
   const [error, setError] = useState("");
 
-  if (!draft) {
+  useEffect(() => {
+    const dirty = edit && (JSON.stringify(edit.draft) !== JSON.stringify(edit.base) || edit.tagsText !== edit.base.tags.join(", "));
+    writeSession(sessionKey, dirty ? edit : null);
+  }, [sessionKey, edit]);
+
+  if (!edit) {
     return (
       <section className="page">
         <h1>Person not found</h1>
@@ -70,7 +90,19 @@ export function PersonEditPage({ id }: { id: string }) {
     );
   }
 
-  const set = (patch: Partial<Person>) => setDraft({ ...draft, ...patch });
+  const { base, draft, tagsText } = edit;
+  const set = (patch: Partial<Person>) => setEdit((e) => e && { ...e, draft: { ...e.draft, ...patch } });
+  const setTagsText = (text: string) => setEdit((e) => e && { ...e, tagsText: text });
+  const leave = () => {
+    writeSession(sessionKey, null);
+    navigate("/people");
+  };
+  const discard = () => {
+    const start = fresh();
+    setEdit(start);
+    setCells(blocksToCells(start?.weekly ?? []));
+    setShowKept(false);
+  };
   const now = Date.now();
 
   const onSave = (e: FormEvent) => {
@@ -88,24 +120,31 @@ export function PersonEditPage({ id }: { id: string }) {
     if (!person.email) delete person.email;
     update((s) => ({
       ...s,
-      people: s.people.some((p) => p.id === person.id) ? s.people.map((p) => (p.id === person.id ? person : p)) : [...s.people, person],
+      people: s.people.some((p) => p.id === person.id) ? s.people.map((p) => (p.id === person.id ? applyEdit(base, person, p) : p)) : [...s.people, person],
     }));
-    navigate("/people");
+    leave();
   };
 
   const onDelete = () => {
     if (!confirm(`Delete ${draft.name || "this person"}? Their booked meetings stay, without them.`)) return;
-    update((s) => ({
-      ...s,
-      people: s.people.filter((p) => p.id !== draft.id),
-      meetings: s.meetings.map((m) => ({ ...m, attendeeIds: m.attendeeIds.filter((a) => a !== draft.id) })),
-    }));
-    navigate("/people");
+    update(
+      (s) => ({
+        ...s,
+        people: s.people.filter((p) => p.id !== draft.id),
+        meetings: s.meetings.map((m) => ({ ...m, attendeeIds: m.attendeeIds.filter((a) => a !== draft.id) })),
+      }),
+      `Deleted ${existing?.name ?? "this person"}.`,
+    );
+    leave();
   };
 
   const onIcs = async (file: File | undefined) => {
     if (!file) return;
-    const text = await file.text();
+    const text = await file.text().catch(() => "");
+    if (!/^BEGIN:VCALENDAR/im.test(text)) {
+      setIcsNote({ text: `${file.name} is not a calendar file (.ics). Nothing was imported.`, warnings: [] });
+      return;
+    }
     const range = { start: now - 7 * DAY, end: now + 120 * DAY };
     const { events, warnings } = parseIcs(text, { range, defaultTimeZone: draft.timeZone });
     set({ busy: events });
@@ -130,7 +169,7 @@ export function PersonEditPage({ id }: { id: string }) {
                 Delete
               </button>
             )}
-            <button type="button" onClick={() => navigate("/people")}>
+            <button type="button" onClick={leave}>
               Cancel
             </button>
             <button type="submit" className="primary">
@@ -141,6 +180,14 @@ export function PersonEditPage({ id }: { id: string }) {
         {error && (
           <p className="banner warn" role="alert">
             {error}
+          </p>
+        )}
+        {showKept && (
+          <p className="banner" role="status">
+            These are the changes you had not saved.{" "}
+            <button type="button" className="link" onClick={discard}>
+              Discard them
+            </button>
           </p>
         )}
 
@@ -241,10 +288,10 @@ export function PersonEditPage({ id }: { id: string }) {
           <div className="actions">
             <label className="file-button">
               Import .ics file
-              <input type="file" accept=".ics,text/calendar" onChange={(e) => void onIcs(e.target.files?.[0])} />
+              <input type="file" accept=".ics,text/calendar" onChange={(e) => (void onIcs(e.target.files?.[0]), (e.target.value = ""))} />
             </label>
             {draft.busy.length > 0 && (
-              <button type="button" onClick={() => (set({ busy: [], absences: [] }), setIcsNote(null))}>
+              <button type="button" onClick={() => (set({ busy: [] }), setIcsNote(null))}>
                 Clear {draft.busy.length} imported events
               </button>
             )}

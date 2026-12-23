@@ -137,6 +137,7 @@ export function WeekGrid({ columns, stepMin, rows, value, onChange, disabled, hi
             </label>
           ))}
           <span className="weekgrid-hint">Drag to paint a block. Arrow keys move, Space paints, Shift+arrow paints while moving.</span>
+          <span className="weekgrid-hint touch-only">To scroll, slide on the hours or on the days.</span>
         </div>
       )}
       <div

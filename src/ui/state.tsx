@@ -1,16 +1,21 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { load, preserveUnreadable, save, STORAGE_KEY, UNREADABLE_KEY, type AppState } from "../core/store";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { load, preserveUnreadable, save, STORAGE_KEY, type AppState } from "../core/store";
 import type { Ms } from "../core/model";
 
 /* ---------- store ---------- */
 
 interface Store {
   state: AppState;
-  update: (fn: (s: AppState) => AppState) => void;
+  /** With `undoText` ("Meeting cancelled."), the change can be undone until the next one. */
+  update: (fn: (s: AppState) => AppState, undoText?: string) => void;
+  undoText: string | null;
+  undo: () => void;
+  /** How many changes were undone: a form opened before one starts again from the data. */
+  undone: number;
   /** False when the last save to localStorage failed. */
   saved: boolean;
-  /** Set when stored data could not be read and was copied aside under this key. */
-  preservedAs: string | null;
+  /** Set when stored data could not be read, in whole or in part, and was copied aside. */
+  preserved: "all" | "part" | null;
 }
 
 const StoreContext = createContext<Store | null>(null);
@@ -27,33 +32,86 @@ function storage(): Storage | null {
   }
 }
 
+function storedText(): string | null {
+  try {
+    return storage()?.getItem(STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** How long a change can be undone. */
+const UNDO_MS = 30_000;
+
 const memory = { getItem: () => null, setItem: () => {} };
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   // Copy unreadable data aside before the first save replaces it.
-  const [preservedAs] = useState(() => {
+  const [copied] = useState(() => {
     const s = storage();
-    return s && preserveUnreadable(s) ? UNREADABLE_KEY : null;
+    return s !== null && preserveUnreadable(s);
   });
+  const [firstText] = useState(storedText);
   const [state, setState] = useState<AppState>(() => load(storage() ?? memory, browserTimeZone()));
+  const [preserved] = useState(() => (!copied ? null : state.people.length || state.meetings.length ? ("part" as const) : ("all" as const)));
   const [saved, setSaved] = useState(true);
+  const [undoable, setUndoable] = useState<{ text: string; before: AppState } | null>(null);
+  const [undone, setUndone] = useState(0);
+  const current = useRef(state);
+  /** The stored text this tab last read or wrote. */
+  const seen = useRef(firstText);
 
-  useEffect(() => {
+  const commit = useCallback((next: AppState) => {
+    current.current = next;
+    setState(next);
     const s = storage();
-    setSaved(s ? save(state, s) : false);
-  }, [state]);
+    const ok = s !== null && save(next, s);
+    if (ok) seen.current = storedText();
+    setSaved(ok);
+  }, []);
+
+  useEffect(() => commit(current.current), [commit]);
 
   // Keep several open tabs in sync.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) setState(load(storage() ?? memory, browserTimeZone()));
+      if (e.key !== STORAGE_KEY) return;
+      seen.current = storedText();
+      current.current = load(storage() ?? memory, browserTimeZone());
+      setState(current.current);
+      setUndoable(null);
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const update = useCallback((fn: (s: AppState) => AppState) => setState(fn), []);
-  const value = useMemo(() => ({ state, update, saved, preservedAs }), [state, update, saved, preservedAs]);
+  const update = useCallback(
+    (fn: (s: AppState) => AppState, undoText?: string) => {
+      // A tab that slept may not know yet what another one saved: start from that, never from an older copy.
+      const text = storedText();
+      const before = text !== null && text !== seen.current ? load(storage() ?? memory, browserTimeZone()) : current.current;
+      commit(fn(before));
+      setUndoable(undoText ? { text: undoText, before } : null);
+    },
+    [commit],
+  );
+  const undo = useCallback(() => {
+    if (!undoable) return;
+    commit(undoable.before);
+    setUndoable(null);
+    setUndone((n) => n + 1);
+  }, [undoable, commit]);
+  useEffect(() => {
+    if (!undoable) return;
+    const timer = setTimeout(() => setUndoable(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [undoable]);
+
+  const undoText = undoable?.text ?? null;
+  const value = useMemo(
+    () => ({ state, update, undoText, undo, undone, saved, preserved }),
+    [state, update, undoText, undo, undone, saved, preserved],
+  );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
@@ -63,26 +121,39 @@ export function useStore(): Store {
   return store;
 }
 
-/** `useState` that survives navigation and reloads within the tab (sessionStorage). */
-export function useSessionState<T>(key: string, init: () => T): [T, (v: T | ((prev: T) => T)) => void] {
+export function readSession<T>(key: string): T | null {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(`slotmatch:${key}`) ?? "null") as T | null;
+  } catch {
+    return null; // Unreadable or blocked storage.
+  }
+}
+
+/** Null forgets the value. */
+export function writeSession(key: string, value: unknown): void {
+  try {
+    if (value === null) window.sessionStorage.removeItem(`slotmatch:${key}`);
+    else window.sessionStorage.setItem(`slotmatch:${key}`, JSON.stringify(value));
+  } catch {
+    // Not persisted across reloads; the in-memory value still works.
+  }
+}
+
+/** `useState` that survives navigation and reloads within the tab (sessionStorage). `adjust` corrects what was kept. */
+export function useSessionState<T>(key: string, init: () => T, adjust: (kept: T) => T = (v) => v): [T, (v: T | ((prev: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => {
-    try {
-      const raw = window.sessionStorage.getItem(`slotmatch:${key}`);
-      if (raw) return { ...init(), ...(JSON.parse(raw) as T) };
-    } catch {
-      // Unreadable or blocked storage: start from the defaults.
-    }
-    return init();
+    const kept = readSession<T>(key);
+    return kept ? adjust({ ...init(), ...kept }) : init();
   });
-  useEffect(() => {
-    try {
-      window.sessionStorage.setItem(`slotmatch:${key}`, JSON.stringify(value));
-    } catch {
-      // Not persisted across reloads; the in-memory value still works.
-    }
-  }, [key, value]);
+  useEffect(() => writeSession(key, value), [key, value]);
   return [value, setValue];
 }
+
+/** A form kept since an earlier day would only search the past: it starts today. */
+export const notBefore =
+  (today: string) =>
+  <T extends { from: string }>(form: T): T =>
+    form.from < today ? { ...form, from: today } : form;
 
 /* ---------- time zones & formatting ---------- */
 
@@ -128,6 +199,9 @@ export const fmtMonth = (year: number, month: number) => formatter("UTC", { mont
 
 export const fmtDuration =(min: number) => (min < 60 ? `${min} min` : min % 60 ? `${Math.floor(min / 60)} h ${min % 60}` : `${min / 60} h`);
 
+/** Hours to two decimals: "7.33". */
+export const fmtHours = (hours: number) => String(Math.round(hours * 100) / 100);
+
 /* ---------- browser helpers ---------- */
 
 export function download(filename: string, text: string, mime: string): void {
@@ -153,6 +227,30 @@ export async function copyText(text: string): Promise<boolean> {
 /** Unique, sorted tags across people. */
 export function allTags(people: readonly { tags: string[] }[]): string[] {
   return [...new Set(people.flatMap((p) => p.tags))].sort((a, b) => a.localeCompare(b));
+}
+
+/** A whole number that can be cleared and typed again: it is brought between the bounds when the field is left. */
+export function NumberInput({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label?: string }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      min={min}
+      max={max}
+      aria-label={label}
+      value={text ?? value}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = Number(e.target.value);
+        if (e.target.value !== "" && Number.isInteger(n) && n >= min && n <= max) onChange(n);
+      }}
+      onBlur={() => {
+        const n = Math.min(max, Math.max(min, Math.floor(Number(text)) || min));
+        if (text && n !== value) onChange(n);
+        setText(null);
+      }}
+    />
+  );
 }
 
 export function TimeZoneSelect({ value, onChange, id }: { value: string; onChange: (tz: string) => void; id?: string }) {

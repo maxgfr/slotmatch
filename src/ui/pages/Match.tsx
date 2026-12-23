@@ -6,7 +6,7 @@ import { DAY, type Meeting, type Person, type Requirement } from "../../core/mod
 import { DEFAULT_WEIGHTS, rankSlots, type PartOfDay, type RankedSlot, type ScoreWeights } from "../../core/score";
 import { newId } from "../../core/store";
 import { href } from "../router";
-import { allTags, download, fmtDuration, fmtMinutes, fmtSlot, fmtTime, isoDate, parseMinutes, useSessionState, useStore } from "../state";
+import { allTags, download, fmtDuration, fmtMinutes, fmtSlot, fmtTime, isoDate, notBefore, NumberInput, parseMinutes, useSessionState, useStore } from "../state";
 
 /* ---------- shared form pieces (also used by the planner) ---------- */
 
@@ -66,14 +66,7 @@ export function RequirementsEditor({
             )}
             {r.kind !== "person" && (
               <label className="count">
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  aria-label={`Rule ${i + 1} how many`}
-                  value={r.count}
-                  onChange={(e) => setAt(i, { ...r, count: Math.max(1, Number(e.target.value) || 1) })}
-                />
+                <NumberInput min={1} max={20} label={`Rule ${i + 1} how many`} value={r.count} onChange={(count) => setAt(i, { ...r, count })} />
                 <span>{r.kind === "tag" ? "with tag" : "from"}</span>
               </label>
             )}
@@ -178,7 +171,7 @@ export function WhenFields({ value, onChange }: { value: WhenForm; onChange: (v:
       </label>
       <label>
         Days
-        <input type="number" min={1} max={31} value={value.days} onChange={(e) => set({ days: Math.min(31, Math.max(1, Number(e.target.value) || 1)) })} />
+        <NumberInput min={1} max={31} value={value.days} onChange={(days) => set({ days })} />
       </label>
       <label>
         Not before
@@ -239,7 +232,7 @@ export function MatchPage() {
     partOfDay: "any",
     weights: DEFAULT_WEIGHTS,
     requirements: null,
-  }));
+  }), notBefore(isoDate(Date.now(), tz)));
   const [flash, setFlash] = useState("");
   const set = (patch: Partial<MatchForm>) => setForm((f) => ({ ...f, ...patch }));
   const requirements = useMemo(() => form.requirements ?? defaultRequirements(state.people, true), [form.requirements, state.people]);
@@ -487,7 +480,7 @@ export function MeetingsList() {
           <li key={m.id}>
             <strong>{fmtSlot(m.start, m.end, tz)}</strong> · {m.title}
             <div className="muted small">{m.attendeeIds.map(name).join(", ")}</div>
-            <button className="link" onClick={() => update((s) => ({ ...s, meetings: s.meetings.filter((x) => x.id !== m.id) }))}>
+            <button className="link" onClick={() => update((s) => ({ ...s, meetings: s.meetings.filter((x) => x.id !== m.id) }), `Cancelled “${m.title}”.`)}>
               Cancel
             </button>
           </li>

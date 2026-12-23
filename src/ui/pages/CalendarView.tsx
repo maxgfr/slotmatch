@@ -144,7 +144,7 @@ function SharedCalendar({ cal }: { cal: ShareCalendar }) {
                   <button
                     className="primary"
                     onClick={() => {
-                      update((s) => applyCalendar(s, cal, Date.now()).state);
+                      update((s) => applyCalendar(s, cal, Date.now()).state, `Imported “${cal.title || "Team calendar"}”.`);
                       setImported(true);
                     }}
                   >

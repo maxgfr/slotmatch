@@ -14,9 +14,9 @@ export function SettingsPage() {
   const onImport = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const next = importJson(state, await file.text(), mode);
-      update(() => next);
-      setMessage({ kind: "ok", text: `Imported ${file.name} (${mode}).` });
+      const text = await file.text();
+      update((st) => importJson(st, text, mode), `Imported ${file.name} (${mode}).`);
+      setMessage(null);
     } catch (e) {
       setMessage({ kind: "warn", text: e instanceof ImportError ? e.message : "The file could not be read." });
     }
@@ -24,14 +24,17 @@ export function SettingsPage() {
 
   const loadDemo = () => {
     const demo = demoState(Date.now(), s.timeZone);
-    update((st) => importJson(st, JSON.stringify(demo), "merge"));
-    setMessage({ kind: "ok", text: "Demo people added: 6 team members across 5 time zones and 2 candidates who answered for the next working days." });
+    update(
+      (st) => importJson(st, JSON.stringify(demo), "merge"),
+      "Demo people added: 6 team members across 5 time zones and 2 candidates who answered for the next working days.",
+    );
+    setMessage(null);
   };
 
   const reset = () => {
     if (!confirm("Delete all people and meetings from this browser? Export a backup first if you need one.")) return;
-    update((st) => ({ ...emptyState(st.settings.timeZone), settings: st.settings }));
-    setMessage({ kind: "ok", text: "All data deleted." });
+    update((st) => ({ ...emptyState(st.settings.timeZone), settings: st.settings }), "All data deleted.");
+    setMessage(null);
   };
 
   return (

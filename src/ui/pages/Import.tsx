@@ -5,7 +5,7 @@ import type { Person } from "../../core/model";
 import { applyResponse, decodeResponse, ShareError, type ShareResponse } from "../../core/share";
 import { newId } from "../../core/store";
 import { href, navigate } from "../router";
-import { fmtDay, fmtTime, useStore } from "../state";
+import { fmtDay, fmtHours, fmtTime, useStore } from "../state";
 import { intervalsToCells, WeekGrid } from "../WeekGrid";
 
 const STEP = 30;
@@ -60,8 +60,8 @@ export function ImportPage({ data }: { data: string }) {
   if (!res) return <p className="page muted">Reading the answer…</p>;
 
   const doImport = () => {
-    const existing = state.people.find((p) => p.id === target);
-    const base: Person = existing ?? {
+    const existing = state.people.some((p) => p.id === target);
+    const added: Person = {
       id: newId(),
       name: res.name,
       kind: "external",
@@ -73,12 +73,14 @@ export function ImportPage({ data }: { data: string }) {
       absences: [],
       ...(res.email ? { email: res.email } : {}),
     };
-    const person = applyResponse(base, res);
-    update((s) => ({
-      ...s,
-      people: existing ? s.people.map((p) => (p.id === person.id ? person : p)) : [...s.people, person],
-    }));
-    navigate(`/people/${person.id}`);
+    update(
+      (s) => ({
+        ...s,
+        people: existing ? s.people.map((p) => (p.id === target ? applyResponse(p, res) : p)) : [...s.people, applyResponse(added, res)],
+      }),
+      `Imported the answer from ${res.name}.`,
+    );
+    navigate(`/people/${existing ? target : added.id}`);
   };
 
   const hours = totalDuration(res.available) / 3_600_000;
@@ -94,7 +96,7 @@ export function ImportPage({ data }: { data: string }) {
       <h1>Answer from {res.name}</h1>
       <p className="lead">
         {res.title ? `For “${res.title}”. ` : ""}
-        {hours} h free between {fmtDay(res.range.start, tz)} and {fmtDay(res.range.end - 1, tz)}. They are in {res.timeZone.replace(/_/g, " ")}; times below
+        {fmtHours(hours)} h free between {fmtDay(res.range.start, tz)} and {fmtDay(res.range.end - 1, tz)}. They are in {res.timeZone.replace(/_/g, " ")}; times below
         are in yours ({tz.replace(/_/g, " ")}).
       </p>
 

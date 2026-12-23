@@ -726,6 +726,14 @@ details.card[open] > summary {
   font-size: 0.8rem;
   color: var(--muted);
 }
+.touch-only {
+  display: none;
+}
+@media (pointer: coarse) {
+  .touch-only {
+    display: block;
+  }
+}
 .weekgrid-scroll {
   max-height: min(32rem, 70vh);
   overflow: auto;
@@ -1251,5 +1259,14 @@ meter {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+/* iOS zooms the page into a field with smaller text, and never back out. */
+@media (pointer: coarse) {
+  input,
+  select,
+  .share-box input {
+    font-size: 16px;
   }
 }

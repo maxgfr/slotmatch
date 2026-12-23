@@ -4,7 +4,7 @@ import { clip, totalDuration } from "../../core/intervals";
 import type { Interval } from "../../core/model";
 import { decodeRequest, encodeResponse, ShareError, shareUrl, type ShareRequest } from "../../core/share";
 import { appBaseUrl } from "../router";
-import { browserTimeZone, copyText, fmtDay, fmtDuration, fmtSlot, TimeZoneSelect } from "../state";
+import { browserTimeZone, copyText, fmtDay, fmtDuration, fmtHours, fmtSlot, TimeZoneSelect, useSessionState } from "../state";
 import { cellInterval, cellsToIntervals, intervalsToCells, WeekGrid } from "../WeekGrid";
 
 const STEP = 30;
@@ -45,20 +45,29 @@ export function RespondPage({ data }: { data: string }) {
             <p className="muted">Opening the request…</p>
           </section>
         ) : (
-          <RespondForm request={request} />
+          <RespondForm request={request} data={data} />
         )}
       </main>
     </div>
   );
 }
 
-function RespondForm({ request }: { request: ShareRequest }) {
-  const [tz, setTz] = useState(browserTimeZone());
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [available, setAvailable] = useState<Interval[]>([]);
-  const [preferred, setPreferred] = useState<Interval[]>([]);
+function RespondForm({ request, data }: { request: ShareRequest; data: string }) {
+  // Kept for this tab: a reload, or a phone that drops the page in the background, doesn't lose the answer.
+  const [answer, setAnswer] = useSessionState(`answer:${data}`, () => ({
+    tz: browserTimeZone(),
+    name: "",
+    email: "",
+    available: [] as Interval[],
+    preferred: [] as Interval[],
+  }));
+  const { tz, name, email, available, preferred } = answer;
   const [link, setLink] = useState("");
+  // The link holds the answer as it was when it was created: a change asks for a new one.
+  const set = (patch: Partial<typeof answer>) => {
+    setAnswer((a) => ({ ...a, ...patch }));
+    setLink("");
+  };
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
 
@@ -115,15 +124,15 @@ function RespondForm({ request }: { request: ShareRequest }) {
       <div className="form-grid compact card">
         <label>
           Your name
-          <input value={name} onChange={(e) => (setName(e.target.value), setLink(""))} autoComplete="name" />
+          <input value={name} onChange={(e) => set({ name: e.target.value })} autoComplete="name" />
         </label>
         <label>
           Email <span className="muted">(optional)</span>
-          <input type="email" value={email} onChange={(e) => (setEmail(e.target.value), setLink(""))} autoComplete="email" />
+          <input type="email" value={email} onChange={(e) => set({ email: e.target.value })} autoComplete="email" />
         </label>
         <label>
           Your time zone
-          <TimeZoneSelect value={tz} onChange={(z) => isValidTimeZone(z) && setTz(z)} />
+          <TimeZoneSelect value={tz} onChange={(z) => isValidTimeZone(z) && set({ tz: z })} />
         </label>
         <p className="muted small span-2">
           The organiser is in {request.timeZone.replace(/_/g, " ")}. Times below are shown in yours; they convert automatically.
@@ -146,15 +155,10 @@ function RespondForm({ request }: { request: ShareRequest }) {
         disabled={disabled}
         highlight={highlight}
         scrollToMin={8 * 60}
-        onChange={(next) => {
-          const r = cellsToIntervals(days, ROWS, STEP, tz, next);
-          setAvailable(r.available);
-          setPreferred(r.preferred);
-          setLink("");
-        }}
+        onChange={(next) => set(cellsToIntervals(days, ROWS, STEP, tz, next))}
       />
       <p className="muted small" aria-live="polite">
-        {hours ? `${hours} h selected.` : "Nothing selected yet."}
+        {hours ? `${fmtHours(hours)} h selected.` : "Nothing selected yet."}
       </p>
 
       <div className="card stack">
