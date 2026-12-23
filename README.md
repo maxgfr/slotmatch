@@ -19,7 +19,7 @@ Live (once published): https://slotmatch.maxgfr.fr/
   - fairness (interviewers with fewer meetings that week are swapped in);
   - how soon it is.
 
-  Results can be booked or downloaded as `.ics`.
+  Results can be booked or downloaded as `.ics`. **Copy as text** gives the listed times in date order, each in the time zones of the people who attend, ready to paste in a mail or a chat; no name is written in it.
 - **Coverage.** A weekly heatmap of how many people are free each half hour, with a minimum-staff slider and a list of the gaps. It can be filtered by tag.
 - **Team calendar.** A month view of everyone's absences and booked meetings, filtered by tag, with a list of who is away and a form to add an absence for anyone. On a phone it reads as an agenda.
 - **Shared calendar.** A read-only link (`…#/calendar-view?d=…`) for one, three or six months: names, emails, tags, absences with their notes, and meeting titles, never weekly hours, exceptions or imported calendars. The page stands alone; a colleague can import it, which matches people by email, then by name unless the emails differ, creates the missing ones, and adds absences and meetings by id (importing twice changes nothing). The same period downloads as one `.ics` file with meetings, all-day absences and timed half days.

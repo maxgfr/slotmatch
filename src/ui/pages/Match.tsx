@@ -5,8 +5,9 @@ import { findSlots, noLongerFree } from "../../core/match";
 import { DAY, type Meeting, type Person, type Requirement } from "../../core/model";
 import { DEFAULT_WEIGHTS, rankSlots, type PartOfDay, type RankedSlot, type ScoreWeights } from "../../core/score";
 import { newId } from "../../core/store";
+import { proposalText } from "../proposal";
 import { href } from "../router";
-import { allTags, download, fmtDuration, fmtMinutes, fmtSlot, fmtTime, isoDate, notBefore, NumberInput, parseMinutes, useSessionState, useStore } from "../state";
+import { allTags, copyText, download, fmtDuration, fmtMinutes, fmtSlot, fmtTime, isoDate, notBefore, NumberInput, parseMinutes, useSessionState, useStore } from "../state";
 
 /* ---------- shared form pieces (also used by the planner) ---------- */
 
@@ -277,6 +278,12 @@ export function MatchPage() {
     setFlash(free ? { kind: "ok", text: `Booked ${when}.` } : { kind: "warn", text: `Not booked: someone is no longer free for ${when}.` });
   };
 
+  const zones = [...new Set(result.ranked.flatMap((s) => s.attendees.map((id) => state.people.find((p) => p.id === id)?.timeZone ?? tz)))];
+  const proposal = proposalText(result.ranked, tz, zones, form.title);
+  // The text last copied, or the one the browser refused to copy: both are over as soon as the slots change.
+  const [copied, setCopied] = useState<{ text: string; ok: boolean } | null>(null);
+  const copy = copied?.text === proposal ? copied : null;
+
   const icsFor = (slot: RankedSlot) => {
     const m: Meeting = {
       id: `slot-${slot.start}`,
@@ -365,11 +372,22 @@ export function MatchPage() {
             <span className="muted" aria-live="polite">
               {result.total ? `${result.total} possible start times` : ""}
             </span>
+            {proposal && (
+              <button onClick={async () => setCopied({ text: proposal, ok: await copyText(proposal) })}>
+                <span aria-live="polite">{copy?.ok ? "Copied" : "Copy as text"}</span>
+              </button>
+            )}
           </div>
           {flash && (
             <p className={`banner ${flash.kind}`} role="status">
               {flash.text}
             </p>
+          )}
+          {copy?.ok === false && (
+            <label className="card">
+              The browser did not allow the copy. Select this text instead:
+              <textarea readOnly rows={8} value={proposal} onFocus={(e) => e.currentTarget.select()} />
+            </label>
           )}
           {result.problems.length > 0 ? (
             <div className="banner warn" role="alert">

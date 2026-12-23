@@ -189,7 +189,8 @@ button,
 .button,
 .file-button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -268,7 +269,8 @@ button.link {
   outline-offset: 2px;
 }
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
-select {
+select,
+textarea {
   width: 100%;
   min-height: 2.25rem;
   padding: 0.35rem 0.6rem;
