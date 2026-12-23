@@ -467,20 +467,29 @@ export function shareUrl(base: string, route: "respond" | "import" | "calendar-v
 
 /* ---------- applying an answer ---------- */
 
+const ANSWER_NOTE = "From response link";
+
 /**
  * Replace a person's answered availability inside the response range and keep
- * everything else: busy times, earlier answers outside the range, weekly hours
- * and the person's own time zone (their weekly hours are expressed in it).
+ * everything else: busy times, times added by hand, the part of an earlier
+ * answer outside the range, weekly hours and the person's own time zone (their
+ * weekly hours are expressed in it).
  */
 export function applyResponse(person: Person, res: ShareResponse): Person {
-  const keep = (x: AvailabilityException) => x.kind === "busy" || x.end <= res.range.start || x.start >= res.range.end;
+  const { start, end } = res.range;
+  const outside = (x: AvailabilityException): AvailabilityException[] => {
+    if (x.kind === "busy" || x.note !== ANSWER_NOTE || x.end <= start || x.start >= end) return [x];
+    const before = x.start < start ? [{ ...x, end: start }] : [];
+    const after = x.end > end ? [{ ...x, id: before.length ? newId() : x.id, start: end }] : [];
+    return [...before, ...after];
+  };
   const answered: AvailabilityException[] = [
-    ...res.available.map((iv) => ({ id: newId(), ...iv, kind: "available" as const, note: "From response link" })),
-    ...res.preferred.map((iv) => ({ id: newId(), ...iv, kind: "preferred" as const, note: "From response link" })),
+    ...res.available.map((iv) => ({ id: newId(), ...iv, kind: "available" as const, note: ANSWER_NOTE })),
+    ...res.preferred.map((iv) => ({ id: newId(), ...iv, kind: "preferred" as const, note: ANSWER_NOTE })),
   ];
   return {
     ...person,
     ...(res.email && !person.email ? { email: res.email } : {}),
-    exceptions: [...person.exceptions.filter(keep), ...answered],
+    exceptions: [...person.exceptions.flatMap(outside), ...answered],
   };
 }

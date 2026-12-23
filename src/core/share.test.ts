@@ -149,7 +149,7 @@ describe("applyResponse", () => {
     timeZone: "Europe/Paris",
     weekly: [{ day: 1, startMin: 540, endMin: 1020, level: "available" }],
     exceptions: [
-      { id: "old-in", start: RANGE.start + 2 * H, end: RANGE.start + 3 * H, kind: "available" },
+      { id: "old-in", start: RANGE.start + 2 * H, end: RANGE.start + 3 * H, kind: "available", note: "From response link" },
       { id: "old-out", start: RANGE.end + 2 * H, end: RANGE.end + 3 * H, kind: "available" },
       { id: "busy-in", start: RANGE.start + 5 * H, end: RANGE.start + 6 * H, kind: "busy" },
     ],
@@ -179,6 +179,25 @@ describe("applyResponse", () => {
     expect(ids).not.toContain("old-in");
     const kinds = applyResponse(bob, answer).exceptions.filter((x) => x.note === "From response link").map((x) => x.kind);
     expect(kinds).toEqual(["available", "preferred"]);
+  });
+
+  test("keeps times added by hand and the part of an earlier answer outside the range", () => {
+    const earlier = { kind: "available" as const, note: "From response link" };
+    const exceptions: Person["exceptions"] = [
+      { id: "by-hand", start: RANGE.start + 2 * H, end: RANGE.start + 3 * H, kind: "available" },
+      { id: "first", start: RANGE.start - H, end: RANGE.start + H, ...earlier },
+      { id: "last", start: RANGE.end - H, end: RANGE.end + H, ...earlier },
+      { id: "around", start: RANGE.start - 3 * H, end: RANGE.end + 3 * H, ...earlier },
+    ];
+    const out = applyResponse({ ...bob, exceptions }, { ...answer, available: [], preferred: [] }).exceptions;
+    expect(out.map((x) => [x.start, x.end])).toEqual([
+      [RANGE.start + 2 * H, RANGE.start + 3 * H],
+      [RANGE.start - H, RANGE.start],
+      [RANGE.end, RANGE.end + H],
+      [RANGE.start - 3 * H, RANGE.start],
+      [RANGE.end, RANGE.end + 3 * H],
+    ]);
+    expect(new Set(out.map((x) => x.id)).size).toBe(5);
   });
 });
 

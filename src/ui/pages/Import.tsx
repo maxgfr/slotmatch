@@ -123,7 +123,7 @@ export function ImportPage({ data }: { data: string }) {
                 <input value={tags} onChange={(e) => setTags(e.target.value)} />
               </label>
             ) : (
-              <p className="muted small">Their earlier answers inside this range are replaced. Busy times and weekly hours stay.</p>
+              <p className="muted small">Their earlier answers inside this range are replaced. Busy times, times added by hand and weekly hours stay.</p>
             )}
             <button className="primary" onClick={doImport}>
               {target === "new" ? "Add person" : "Update person"}
