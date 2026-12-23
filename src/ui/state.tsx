@@ -107,8 +107,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // A tab that slept may not know yet what another one saved: start from that, never from an older copy.
       const text = storedText();
       const before = text !== null && text !== seen.current ? load(storage() ?? memory, browserTimeZone()) : current.current;
-      commit(fn(before));
-      setUndoable(undoText ? { text: undoText, before, onUndo } : null);
+      const after = fn(before);
+      commit(after);
+      setUndoable(undoText && after !== before ? { text: undoText, before, onUndo } : null);
     },
     [commit],
   );

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { Interval, Person, WeeklyBlock } from "./model";
+import { noLongerFree } from "./match";
+import type { Interval, Meeting, Person, WeeklyBlock } from "./model";
 import { planBatch, type BatchInput } from "./planner";
 
 const utc = (iso: string) => Date.parse(iso);
@@ -136,5 +137,28 @@ describe("planBatch", () => {
     expect(r.placements).toHaveLength(2);
     for (const p of r.placements) expect(p.panel.sort()).toEqual(["ann", "hal"]);
     expect(overlapsAny(r.placements[0]!.slot, r.placements[1]!.slot)).toBe(false);
+  });
+});
+
+describe("noLongerFree", () => {
+  const people = [candidate("cara", [block(0, 9, 11)]), person("eve", [block(0, 9, 17)], ["eng"])];
+  const plan = (id: string): Meeting[] =>
+    planBatch(input({ candidates: ["cara"] }), people).placements.map((p) => ({ id, title: "", ...p.slot, attendeeIds: p.slot.attendees, createdAt: 0 }));
+
+  test("the same plan made in two tabs is booked once", () => {
+    const [mine, theirs] = [plan("mine"), plan("theirs")];
+    expect(noLongerFree(mine, people, [])).toEqual([]);
+    expect(noLongerFree(mine, people, theirs)).toEqual(mine);
+    // Already booked: booking it again is no conflict with itself.
+    expect(noLongerFree(mine, people, mine)).toEqual([]);
+  });
+  test("someone gone, away or within the buffer of another meeting is not free", () => {
+    const mine = plan("mine");
+    const next: Meeting = { id: "next", title: "", start: mine[0]!.end, end: mine[0]!.end + 3_600_000, attendeeIds: ["eve"], createdAt: 0 };
+    expect(noLongerFree(mine, people, [next])).toEqual([]);
+    expect(noLongerFree(mine, people, [next], 15)).toEqual(mine);
+    expect(noLongerFree(mine, people.slice(0, 1), [])).toEqual(mine);
+    const away = people.map((p) => ({ ...p, absences: [{ id: "a", kind: "sick" as const, from: "2026-10-12", to: "2026-10-12" }] }));
+    expect(noLongerFree(mine, away, [])).toEqual(mine);
   });
 });

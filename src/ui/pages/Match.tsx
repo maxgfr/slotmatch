@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { zonedTime } from "../../core/expand";
 import { exportIcs } from "../../core/ics";
-import { findSlots } from "../../core/match";
+import { findSlots, noLongerFree } from "../../core/match";
 import { DAY, type Meeting, type Person, type Requirement } from "../../core/model";
 import { DEFAULT_WEIGHTS, rankSlots, type PartOfDay, type RankedSlot, type ScoreWeights } from "../../core/score";
 import { newId } from "../../core/store";
@@ -233,7 +233,7 @@ export function MatchPage() {
     weights: DEFAULT_WEIGHTS,
     requirements: null,
   }), notBefore(isoDate(Date.now(), tz)));
-  const [flash, setFlash] = useState("");
+  const [flash, setFlash] = useState<{ kind: "ok" | "warn"; text: string } | null>(null);
   const set = (patch: Partial<MatchForm>) => setForm((f) => ({ ...f, ...patch }));
   const requirements = useMemo(() => form.requirements ?? defaultRequirements(state.people, true), [form.requirements, state.people]);
 
@@ -268,8 +268,13 @@ export function MatchPage() {
       attendeeIds: slot.attendees,
       createdAt: Date.now(),
     };
-    update((s) => ({ ...s, meetings: [...s.meetings, meeting] }));
-    setFlash(`Booked “${meeting.title}” on ${fmtSlot(meeting.start, meeting.end, tz)}.`);
+    const when = `“${meeting.title}” on ${fmtSlot(meeting.start, meeting.end, tz)}`;
+    let free = true;
+    update((s) => {
+      free = noLongerFree([meeting], s.people, s.meetings, form.bufferMin).length === 0;
+      return free ? { ...s, meetings: [...s.meetings, meeting] } : s;
+    });
+    setFlash(free ? { kind: "ok", text: `Booked ${when}.` } : { kind: "warn", text: `Not booked: someone is no longer free for ${when}.` });
   };
 
   const icsFor = (slot: RankedSlot) => {
@@ -362,8 +367,8 @@ export function MatchPage() {
             </span>
           </div>
           {flash && (
-            <p className="banner ok" role="status">
-              {flash}
+            <p className={`banner ${flash.kind}`} role="status">
+              {flash.text}
             </p>
           )}
           {result.problems.length > 0 ? (

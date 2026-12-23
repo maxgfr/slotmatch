@@ -159,3 +159,20 @@ export function findSlots(query: MatchQuery, people: readonly Person[], opts: Ma
   }
   return { slots, expanded, problems };
 }
+
+/**
+ * The meetings about to be booked whose attendees are no longer all free: found
+ * a moment ago, their time may have been taken in another tab since.
+ */
+export function noLongerFree(wanted: readonly Meeting[], people: readonly Person[], booked: readonly Meeting[], bufferMin = 0): Meeting[] {
+  const ids = new Set(wanted.map((m) => m.id));
+  const meetings = booked.filter((m) => !ids.has(m.id));
+  return wanted.filter((m) => {
+    const guard = { start: m.start - bufferMin * MINUTE, end: m.end + bufferMin * MINUTE };
+    return !m.attendeeIds.every((id) => {
+      const person = people.find((p) => p.id === id);
+      const e = person && expandPerson(person, guard, { meetings });
+      return e && contains(e.available, m) && !overlaps(e.busy, guard);
+    });
+  });
+}

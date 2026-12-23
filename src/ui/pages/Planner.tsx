@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { exportIcs } from "../../core/ics";
+import { noLongerFree } from "../../core/match";
 import type { Meeting, Requirement } from "../../core/model";
 import { planBatch, type BatchResult } from "../../core/planner";
 import { newId } from "../../core/store";
 import { href } from "../router";
-import { download, fmtMinutes, isoDate, notBefore, NumberInput, useSessionState, useStore } from "../state";
+import { download, fmtMinutes, fmtSlot, isoDate, notBefore, NumberInput, useSessionState, useStore } from "../state";
 import { bookingTitle, defaultRequirements, formRange, formWindow, RequirementsEditor, SlotCard, WhenFields, type WhenForm } from "./Match";
 
 interface PlannerForm extends WhenForm {
@@ -29,7 +30,7 @@ export function PlannerPage() {
     cap: 2,
     title: "",
   }), notBefore(isoDate(Date.now(), tz)));
-  const [result, setResult] = useState<{ plan: BatchResult; meetings: Meeting[] } | null>(null);
+  const [result, setResult] = useState<{ plan: BatchResult; meetings: Meeting[]; taken?: Meeting[] } | null>(null);
   const set = (patch: Partial<PlannerForm>) => {
     setForm((f) => ({ ...f, ...patch }));
     setResult(null);
@@ -136,14 +137,17 @@ export function PlannerPage() {
             <PlanResult
               plan={result.plan}
               meetings={result.meetings}
+              taken={result.taken ?? []}
               booked={result.meetings.every((m) => state.meetings.some((x) => x.id === m.id))}
               onBook={() => {
                 const { length } = result.meetings;
                 const booking = new Set(result.meetings.map((m) => m.id));
-                update(
-                  (s) => ({ ...s, meetings: [...s.meetings.filter((m) => !booking.has(m.id)), ...result.meetings] }),
-                  `Booked ${length} ${length === 1 ? "interview" : "interviews"}.`,
-                );
+                let taken: Meeting[] = [];
+                update((s) => {
+                  taken = noLongerFree(result.meetings, s.people, s.meetings, form.bufferMin);
+                  return taken.length ? s : { ...s, meetings: [...s.meetings.filter((m) => !booking.has(m.id)), ...result.meetings] };
+                }, `Booked ${length} ${length === 1 ? "interview" : "interviews"}.`);
+                setResult({ ...result, taken });
               }}
               requirements={requirements}
             />
@@ -157,12 +161,15 @@ export function PlannerPage() {
 function PlanResult({
   plan,
   meetings,
+  taken,
   booked,
   onBook,
   requirements,
 }: {
   plan: BatchResult;
   meetings: Meeting[];
+  /** Found taken when booking: nothing was booked. */
+  taken: Meeting[];
   booked: boolean;
   onBook: () => void;
   requirements: Requirement[];
@@ -190,6 +197,12 @@ function PlanResult({
       {booked && (
         <p className="banner ok" role="status">
           Booked. These meetings now block the panel's time in Match and Coverage.
+        </p>
+      )}
+      {!booked && taken.length > 0 && (
+        <p className="banner warn" role="alert">
+          Nothing was booked: someone is no longer free for {taken.map((m) => `“${m.title}” (${fmtSlot(m.start, m.end, tz)})`).join(", ")}. Plan again to find new
+          times.
         </p>
       )}
       {plan.unplaced.length > 0 && (
