@@ -4,6 +4,7 @@ import type { Meeting, Person } from "../../core/model";
 import { applyCalendar, decodeCalendar, ShareError, type ShareCalendar } from "../../core/share";
 import { AbsenceLine } from "../AbsenceForm";
 import { MonthCalendar } from "../MonthCalendar";
+import { Notices } from "../Notices";
 import { href } from "../router";
 import { browserTimeZone, fmtDay, fmtMonth, useStore } from "../state";
 
@@ -30,6 +31,7 @@ export function CalendarViewPage({ data }: { data: string }) {
           slotmatch
         </span>
       </header>
+      <Notices />
       <main id="main">
         {error ? (
           <section className="page narrow">
@@ -51,7 +53,7 @@ export function CalendarViewPage({ data }: { data: string }) {
 
 function SharedCalendar({ cal }: { cal: ShareCalendar }) {
   const tz = browserTimeZone();
-  const { state, update } = useStore();
+  const { state, update, saved } = useStore();
   const [imported, setImported] = useState(false);
 
   // Shared entries as local shapes, so the month grid works on them unchanged.
@@ -127,9 +129,9 @@ function SharedCalendar({ cal }: { cal: ShareCalendar }) {
 
           <section className="card stack">
             <h2 className="h3">Add to my slotmatch</h2>
-            {imported ? (
-              <p className="banner ok" role="status">
-                Imported. <a href={href("/calendar")}>Open your calendar</a>
+            {imported && nothingNew ? (
+              <p className={`banner ${saved ? "ok" : "warn"}`} role="status">
+                {saved ? "Imported." : "Imported for now, but not saved: it is lost when this page closes."} <a href={href("/calendar")}>Open your calendar</a>
               </p>
             ) : nothingNew ? (
               <p className="muted">Everything in this link is already in your slotmatch.</p>

@@ -11,6 +11,7 @@ import { RespondPage } from "./pages/Respond";
 import { SettingsPage } from "./pages/Settings";
 import { useEffect } from "react";
 import { href, useRoute } from "./router";
+import { Notices } from "./Notices";
 import { StoreProvider, useStore } from "./state";
 import { applyUpdate, useUpdateStatus } from "./update";
 
@@ -28,7 +29,7 @@ const STANDALONE: Record<string, string> = { respond: "Your availability", "cale
 
 function Shell() {
   const route = useRoute();
-  const { state, saved, preserved, keptUnder, undoText, undo, undone } = useStore();
+  const { state, undone } = useStore();
   const { status } = useUpdateStatus();
   const section = route.path[0] === "data" ? "settings" : (route.path[0] ?? "people");
 
@@ -104,27 +105,7 @@ function Shell() {
           · <a href={href("/settings")}>Details</a>
         </p>
       )}
-      {!saved && (
-        <p className="banner warn" role="alert">
-          Changes cannot be saved in this browser (storage is full or blocked). Export a backup from Settings.
-        </p>
-      )}
-      {preserved && (
-        <p className="banner warn" role="alert">
-          {preserved === "all"
-            ? "Data saved earlier in this browser could not be read, so slotmatch started empty."
-            : "Some of the data saved earlier in this browser could not be read and was left out."}{" "}
-          The old data was kept in localStorage under “{keptUnder}”.
-        </p>
-      )}
-      {undoText && (
-        <p className="banner ok" role="status">
-          {undoText}{" "}
-          <button className="link" onClick={undo}>
-            Undo
-          </button>
-        </p>
-      )}
+      <Notices />
       <main id="main" tabIndex={-1}>
         {page}
       </main>
