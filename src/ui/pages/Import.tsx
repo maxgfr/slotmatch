@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { localDays } from "../../core/expand";
 import { intersect, totalDuration } from "../../core/intervals";
 import type { Person } from "../../core/model";
-import { applyResponse, decodeResponse, ShareError, type ShareResponse } from "../../core/share";
+import { applyResponse, decodeResponse, findPerson, ShareError, type ShareResponse } from "../../core/share";
 import { newId } from "../../core/store";
 import { href, navigate } from "../router";
 import { fmtDay, fmtHours, fmtTime, useStore } from "../state";
@@ -29,8 +29,7 @@ export function ImportPage({ data }: { data: string }) {
       .then((r) => {
         if (!live) return;
         setRes(r);
-        const norm = (s: string) => s.trim().toLowerCase();
-        const match = state.people.find((p) => (r.email && p.email && norm(p.email) === norm(r.email)) || norm(p.name) === norm(r.name));
+        const match = state.people[findPerson(state.people, r)];
         if (match) setTarget(match.id);
       })
       .catch((e: unknown) => live && setError(e instanceof ShareError ? e.message : "This link could not be read."));

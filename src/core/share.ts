@@ -397,6 +397,18 @@ export interface CalendarImport {
   meetings: number;
 }
 
+const norm = (s: string) => s.trim().toLowerCase();
+
+/**
+ * Index of the person a link speaks about: same email, else same name. Two
+ * different emails are two people, whatever their names. -1 when unknown.
+ */
+export function findPerson(people: readonly Person[], who: { name: string; email?: string }, claimed?: ReadonlySet<number>): number {
+  const { email } = who;
+  const i = email ? people.findIndex((p) => p.email && norm(p.email) === norm(email)) : -1;
+  return i >= 0 ? i : people.findIndex((p, j) => !claimed?.has(j) && norm(p.name) === norm(who.name) && !(p.email && email));
+}
+
 /**
  * Merge a shared calendar into local data. People are matched by email, then
  * by name; absences and meetings are upserted by id, so importing the same
@@ -404,13 +416,13 @@ export interface CalendarImport {
  * attendees: those it does not know about stay in the meeting.
  */
 export function applyCalendar(state: AppState, cal: ShareCalendar, now: Ms): CalendarImport {
-  const norm = (s: string) => s.trim().toLowerCase();
   const people = [...state.people];
+  // Two entries of one link are two people: who is matched by email is not matched again by name.
+  const claimed = new Set(cal.people.flatMap(({ email }) => (email ? people.findIndex((p) => p.email && norm(p.email) === norm(email)) : [])));
   let newPeople = 0;
   let absences = 0;
   const localIds = cal.people.map((sp) => {
-    let i = sp.email ? people.findIndex((p) => p.email && norm(p.email) === norm(sp.email!)) : -1;
-    if (i < 0) i = people.findIndex((p) => norm(p.name) === norm(sp.name));
+    let i = findPerson(people, sp, claimed);
     if (i < 0) {
       newPeople++;
       i = people.push({
@@ -426,6 +438,7 @@ export function applyCalendar(state: AppState, cal: ShareCalendar, now: Ms): Cal
         absences: [],
       }) - 1;
     }
+    claimed.add(i);
     const person = people[i]!;
     const byId = new Map(person.absences.map((a) => [a.id, a]));
     for (const a of sp.absences) {

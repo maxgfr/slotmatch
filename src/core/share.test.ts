@@ -10,6 +10,7 @@ import {
   encodeCalendar,
   encodeRequest,
   encodeResponse,
+  findPerson,
   fromDeltas,
   ShareError,
   shareUrl,
@@ -264,6 +265,24 @@ describe("calendar link", () => {
     const again = applyCalendar(first.state, cal, 99);
     expect([again.newPeople, again.absences, again.meetings]).toEqual([0, 0, 0]);
     expect(again.state).toEqual(first.state);
+  });
+
+  test("people who share a name stay apart", () => {
+    const off = (id: string) => [{ id, kind: "other" as const, from: "2026-10-14", to: "2026-10-14" }];
+    const alex = (id: string, email?: string) => person(id, { name: "Alex", email, absences: off(id) });
+    const link = (...people: Person[]) => buildCalendar(people, [], RANGE, "Team", "UTC");
+    const two = link(alex("x", "x@example.com"), alex("y", "y@example.com"), alex("z"));
+    const first = applyCalendar(emptyState("UTC"), two, 42);
+    expect(first.state.people.map((p) => [p.email, p.absences.map((a) => a.id)])).toEqual([
+      ["x@example.com", ["x"]],
+      ["y@example.com", ["y"]],
+      [undefined, ["z"]],
+    ]);
+    expect(applyCalendar(first.state, two, 99).state).toEqual(first.state);
+    // Without an email on one side, the name is still enough.
+    const known = [person("local", { name: "alex" })];
+    expect(applyCalendar({ ...emptyState("UTC"), people: known }, link(alex("x", "x@example.com")), 42).newPeople).toBe(0);
+    expect(findPerson([alex("x", "x@example.com")], { name: "Alex", email: "y@example.com" })).toBe(-1);
   });
 
   test("a link for a part of the team leaves the other attendees in the meeting", () => {
