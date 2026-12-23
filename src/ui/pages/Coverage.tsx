@@ -88,7 +88,7 @@ export function CoveragePage() {
         </label>
         <label className="grow">
           Minimum staff <output>{opts.minStaff}</output>
-          <input type="range" min={0} max={Math.max(1, total)} value={opts.minStaff} onChange={(e) => set({ minStaff: Number(e.target.value) })} />
+          <input type="range" aria-label="Minimum staff" min={0} max={Math.max(1, total)} value={opts.minStaff} onChange={(e) => set({ minStaff: Number(e.target.value) })} />
         </label>
         <label className="check">
           <input type="checkbox" checked={opts.weekdaysOnly} onChange={(e) => set({ weekdaysOnly: e.target.checked })} />

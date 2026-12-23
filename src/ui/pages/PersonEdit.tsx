@@ -100,7 +100,7 @@ export function PersonEditPage({ id }: { id: string }) {
   const discard = () => {
     const start = fresh();
     setEdit(start);
-    setCells(blocksToCells(start?.weekly ?? []));
+    setCells(blocksToCells(start?.draft.weekly ?? []));
     setShowKept(false);
   };
   const now = Date.now();

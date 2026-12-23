@@ -341,6 +341,7 @@ export function MatchPage() {
                   {WEIGHT_LABELS[k]} <output>{form.weights[k]}</output>
                   <input
                     type="range"
+                    aria-label={WEIGHT_LABELS[k]}
                     min={0}
                     max={5}
                     step={1}
