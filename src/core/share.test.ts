@@ -247,3 +247,58 @@ describe("calendar link", () => {
     expect(again.state).toEqual(first.state);
   });
 });
+
+describe("links that would freeze or break the page", () => {
+  const req: ShareRequest = { title: "x", range: RANGE, durationMin: 30, timeZone: "UTC" };
+  const DAY = 24 * H;
+
+  test("a range out of the calendar or of years is refused", async () => {
+    for (const range of [
+      { start: 9e14 * 60_000, end: 9e14 * 60_000 + DAY },
+      { start: RANGE.start, end: RANGE.start + 3650 * DAY },
+    ]) {
+      expect((await rejects(decodeRequest(await encodeRequest({ ...req, range })))).code).toBe("malformed");
+      const answer = { name: "A", timeZone: "UTC", range, available: [], preferred: [] };
+      expect((await rejects(decodeResponse(await encodeResponse(answer)))).code).toBe("malformed");
+    }
+    const far = { start: 9e14 * 60_000, end: 9e14 * 60_000 + DAY };
+    expect((await rejects(decodeCalendar(await encodeCalendar({ title: "x", timeZone: "UTC", range: far, people: [], meetings: [] })))).code).toBe("malformed");
+  });
+
+  test("times outside the asked range are left out", async () => {
+    const late = { start: RANGE.end - H, end: RANGE.end + 9e6 * DAY };
+    const answer = { name: "A", timeZone: "UTC", range: RANGE, available: [late], preferred: [late] };
+    const inside = [{ start: RANGE.end - H, end: RANGE.end }];
+    expect(await decodeResponse(await encodeResponse(answer))).toMatchObject({ available: inside, preferred: inside });
+    expect((await decodeRequest(await encodeRequest({ ...req, slots: [late] }))).slots).toEqual(inside);
+  });
+});
+
+describe("long texts", () => {
+  const long = "é".repeat(500);
+
+  test("a long title or name is cut, not refused by the person who opens the link", async () => {
+    const req = { title: long, range: RANGE, durationMin: 30, timeZone: "UTC" };
+    expect((await decodeRequest(await encodeRequest(req))).title).toBe(long.slice(0, 200));
+    const res = { name: long, title: long, timeZone: "UTC", range: RANGE, available: [], preferred: [] };
+    expect((await decodeResponse(await encodeResponse(res))).name).toHaveLength(200);
+  });
+
+  test("a long absence note does not make the whole calendar unreadable", async () => {
+    const person: Person = {
+      id: "p",
+      name: "Alice",
+      kind: "member",
+      tags: [long],
+      timeZone: "UTC",
+      weekly: [],
+      exceptions: [],
+      busy: [],
+      absences: [{ id: "a", kind: "other", from: "2026-10-13", to: "2026-10-13", note: long }],
+    };
+    const meeting: Meeting = { id: "m", title: long, start: RANGE.start, end: RANGE.start + H, attendeeIds: ["p"], createdAt: 0 };
+    const cal = buildCalendar([person], [meeting], RANGE, long, "UTC");
+    expect(await decodeCalendar(await encodeCalendar(cal))).toEqual(cal);
+    expect(cal.people[0]!.absences[0]!.note).toHaveLength(200);
+  });
+});

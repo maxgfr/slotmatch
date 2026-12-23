@@ -6,13 +6,22 @@ export interface Route {
   params: URLSearchParams;
 }
 
+/** A lone `%` is not an escape: the text is taken as it is. */
+function decode(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
 export function parseHash(hash: string): Route {
   const raw = hash.replace(/^#/, "");
   const q = raw.indexOf("?");
   const pathPart = q >= 0 ? raw.slice(0, q) : raw;
   const query = q >= 0 ? raw.slice(q + 1) : "";
   return {
-    path: pathPart.split("/").filter(Boolean).map(decodeURIComponent),
+    path: pathPart.split("/").filter(Boolean).map(decode),
     params: new URLSearchParams(query),
   };
 }

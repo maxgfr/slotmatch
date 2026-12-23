@@ -5,6 +5,10 @@
 
 export type Ms = number;
 
+/** Instants outside these centuries are not times anyone meets at: links and files holding one are damaged. */
+export const EARLIEST = Date.UTC(1900, 0, 1);
+export const LATEST = Date.UTC(2200, 0, 1);
+
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;

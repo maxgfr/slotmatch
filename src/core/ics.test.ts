@@ -236,6 +236,13 @@ describe("exportIcs", () => {
     expect(r.events).toEqual([{ start: meetings[0]!.start, end: meetings[0]!.end, title: meetings[0]!.title }]);
   });
 
+  test("a line break in a name, an address or an id never starts a line of its own", () => {
+    const guest: Person = { ...people[0]!, name: "Eve\rATTENDEE:x", email: "eve@example.com\r\nSUMMARY:injected" };
+    const out = exportIcs([{ ...meetings[0]!, id: "1\nBEGIN:VEVENT", title: "One\rTwo", attendeeIds: [guest.id] }], [guest], { now: 0 });
+    expect(out).not.toMatch(/\r(?!\n)/);
+    expect(out.split("\r\n").filter((l) => /^(ATTENDEE:|BEGIN:VEVENT|SUMMARY)/.test(l))).toEqual(["BEGIN:VEVENT", "SUMMARY:One\\nTwo"]);
+  });
+
   test("absences: all-day events for whole days, timed events for half days", () => {
     const away = people.map((p, i) => ({
       ...p,

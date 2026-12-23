@@ -325,7 +325,7 @@ export function parseIcs(text: string, opts: ParseOptions): ParseResult {
 /* ---------- export ---------- */
 
 function escapeText(v: string): string {
-  return v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n|\r|\n/g, "\\n");
 }
 
 function utcStamp(ms: Ms): string {
@@ -400,5 +400,6 @@ export function exportIcs(meetings: readonly Meeting[], people: readonly Person[
     }
   }
   lines.push("END:VCALENDAR");
-  return lines.map(foldLine).join("\r\n") + "\r\n";
+  // A line break inside a name, an address or an id would start a line of its own.
+  return lines.map((l) => foldLine(l.replace(/[\r\n]+/g, " "))).join("\r\n") + "\r\n";
 }

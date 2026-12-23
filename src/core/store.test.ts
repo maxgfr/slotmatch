@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { findSlots } from "./match";
 import {
+  applyEdit,
   demoState,
   emptyState,
   exportJson,
@@ -69,6 +70,20 @@ describe("preserveUnreadable", () => {
       expect(s.getItem(UNREADABLE_KEY)).toBe(bad);
     }
   });
+  test("copies the data aside when only a part of it cannot be read", () => {
+    const damage: ((s: AppState) => unknown)[] = [
+      (s) => ({ ...s, people: s.people.map((p, i) => (i ? p : { ...p, name: 5 })) }),
+      (s) => ({ ...s, meetings: [{ id: "m", title: "No time" }] }),
+      (s) => ({ ...s, people: s.people.map((p) => ({ ...p, exceptions: [...p.exceptions, { start: "soon" }] })) }),
+    ];
+    for (const make of damage) {
+      const s = new MemoryStorage();
+      const text = JSON.stringify(make(demoState(NOW)));
+      s.setItem(STORAGE_KEY, text);
+      expect(preserveUnreadable(s)).toBe(true);
+      expect(s.getItem(UNREADABLE_KEY)).toBe(text);
+    }
+  });
   test("leaves readable or missing data alone", () => {
     const s = new MemoryStorage();
     expect(preserveUnreadable(s)).toBe(false);
@@ -118,9 +133,43 @@ describe("migrate", () => {
     expect(other).toMatchObject({ kind: "other", from: "2026-10-20" });
     expect(rest).toEqual([]);
   });
+  test("drops times outside the calendar, which no page could draw", () => {
+    const s = migrate({
+      version: 1,
+      people: [{ id: "a", name: "A", exceptions: [{ start: 1, end: 1e300, kind: "busy" }], busy: [{ start: -1e17, end: 2 }] }],
+      meetings: [{ id: "m", start: 1, end: 9e15 }],
+    })!;
+    expect(s.people[0]).toMatchObject({ exceptions: [], busy: [] });
+    expect(s.meetings).toEqual([]);
+  });
   test("rejects non-slotmatch data", () => {
     expect(migrate(42)).toBeNull();
     expect(migrate({ version: 2, people: [] })).toBeNull();
+  });
+});
+
+describe("applyEdit", () => {
+  const base = demoState(NOW).people[1]!;
+  const [holiday] = base.absences;
+
+  test("writes what was changed and keeps what was added meanwhile", () => {
+    const edited = { ...base, name: "Bruno C.", exceptions: [{ id: "mine", start: 1, end: 2, kind: "busy" as const }] };
+    const now = {
+      ...base,
+      timeZone: "Europe/Madrid",
+      exceptions: [{ id: "answer", start: 3, end: 4, kind: "available" as const }],
+      absences: [...base.absences, { ...holiday!, id: "added" }],
+    };
+    const out = applyEdit(base, edited, now);
+    expect(out).toMatchObject({ name: "Bruno C.", timeZone: "Europe/Madrid" });
+    expect(out.exceptions.map((x) => x.id)).toEqual(["answer", "mine"]);
+    expect(out.absences.map((a) => a.id)).toEqual([holiday!.id, "added"]);
+  });
+  test("what was removed stays removed", () => {
+    const { email: _, ...rest } = base;
+    const out = applyEdit(base, { ...rest, absences: [] }, base);
+    expect(out.absences).toEqual([]);
+    expect("email" in out).toBe(false);
   });
 });
 

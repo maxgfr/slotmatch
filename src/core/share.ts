@@ -1,7 +1,7 @@
 import { isDate, validAbsence } from "./calendar";
 import { absenceInterval, isValidTimeZone } from "./expand";
-import { normalize } from "./intervals";
-import { MINUTE, type Absence, type AvailabilityException, type Interval, type Meeting, type Ms, type Person } from "./model";
+import { clip, normalize } from "./intervals";
+import { EARLIEST, LATEST, MINUTE, type Absence, type AvailabilityException, type Interval, type Meeting, type Ms, type Person } from "./model";
 import { newId, type AppState } from "./store";
 
 /*
@@ -176,6 +176,19 @@ export function fromDeltas(deltas: readonly number[], base: number): Interval[] 
 const str = (v: unknown, max = 200): v is string => typeof v === "string" && v.length <= max;
 const zone = (v: unknown): v is string => str(v, 64) && isValidTimeZone(v);
 const int = (v: unknown): v is number => Number.isSafeInteger(v);
+/** `s` and `l`: a range the grids can draw, up to `maxDays` (one hour more, for a clock change). */
+function range(s: unknown, l: unknown, maxDays: number): Interval {
+  if (!int(s) || !int(l) || l <= 0 || l > maxDays * 1440 + 60) fail("range");
+  const start = s * MINUTE;
+  const end = start + l * MINUTE;
+  if (start < EARLIEST || end > LATEST) fail("range");
+  return { start, end };
+}
+/** Requests ask for up to 21 days; two months are more than anyone paints. */
+const MAX_REQUEST_DAYS = 62;
+const MAX_CALENDAR_DAYS = 3 * 366;
+/** Text a link accepts back: a longer title or note is cut rather than making the whole link unreadable. */
+const cut = (s: string, max = 200) => (s.length > max ? s.slice(0, max) : s);
 const deltas = (v: unknown): v is number[] =>
   Array.isArray(v) && v.length % 2 === 0 && v.length <= 20_000 && v.every((n) => int(n) && n >= 0);
 
@@ -195,7 +208,7 @@ export async function encodeRequest(req: ShareRequest): Promise<string> {
   return pack({
     v: SHARE_VERSION,
     k: "q",
-    t: req.title,
+    t: cut(req.title),
     s,
     l: Math.round((req.range.end - base) / MINUTE),
     d: req.durationMin,
@@ -208,17 +221,16 @@ export async function decodeRequest(text: string): Promise<ShareRequest> {
   const o = await unpack(text);
   kind(o, "q", "request");
   if (!str(o.t)) fail("title");
-  if (!int(o.s) || !int(o.l) || o.l <= 0) fail("range");
-  if (!int(o.d) || o.d <= 0) fail("duration");
+  const asked = range(o.s, o.l, MAX_REQUEST_DAYS);
+  if (!int(o.d) || o.d <= 0 || o.d > 1440) fail("duration");
   if (!zone(o.z)) fail("time zone");
   if (o.p !== undefined && !deltas(o.p)) fail("slot list");
-  const base = o.s * MINUTE;
   return {
     title: o.t,
-    range: { start: base, end: base + o.l * MINUTE },
+    range: asked,
     durationMin: o.d,
     timeZone: o.z,
-    ...(o.p ? { slots: fromDeltas(o.p, base) } : {}),
+    ...(o.p ? { slots: clip(fromDeltas(o.p, asked.start), asked) } : {}),
   };
 }
 
@@ -230,14 +242,14 @@ export async function encodeResponse(res: ShareResponse): Promise<string> {
   return pack({
     v: SHARE_VERSION,
     k: "r",
-    n: res.name,
-    ...(res.email ? { m: res.email } : {}),
+    n: cut(res.name),
+    ...(res.email ? { m: cut(res.email) } : {}),
     z: res.timeZone,
     s,
     l: Math.round((res.range.end - base) / MINUTE),
     a: toDeltas(res.available, base),
     p: toDeltas(res.preferred, base),
-    ...(res.title ? { t: res.title } : {}),
+    ...(res.title ? { t: cut(res.title) } : {}),
   });
 }
 
@@ -247,17 +259,16 @@ export async function decodeResponse(text: string): Promise<ShareResponse> {
   if (!str(o.n) || o.n.trim() === "") fail("name");
   if (o.m !== undefined && !str(o.m)) fail("email");
   if (!zone(o.z)) fail("time zone");
-  if (!int(o.s) || !int(o.l) || o.l <= 0) fail("range");
+  const answered = range(o.s, o.l, MAX_REQUEST_DAYS);
   if (!deltas(o.a) || !deltas(o.p)) fail("availability");
   if (o.t !== undefined && !str(o.t)) fail("title");
-  const base = o.s * MINUTE;
   return {
     name: o.n,
     ...(o.m ? { email: o.m } : {}),
     timeZone: o.z,
-    range: { start: base, end: base + o.l * MINUTE },
-    available: fromDeltas(o.a, base),
-    preferred: fromDeltas(o.p, base),
+    range: answered,
+    available: clip(fromDeltas(o.a, answered.start), answered),
+    preferred: clip(fromDeltas(o.p, answered.start), answered),
     ...(o.t ? { title: o.t } : {}),
   };
 }
@@ -279,16 +290,22 @@ export function buildCalendar(people: readonly Person[], meetings: readonly Meet
     const absences = p.absences.filter((a) => overlaps(absenceInterval(a, p.timeZone), range));
     if (!absences.length && !attending.has(p.id)) continue;
     index.set(p.id, shared.length);
-    shared.push({ name: p.name, ...(p.email ? { email: p.email } : {}), tags: p.tags, timeZone: p.timeZone, absences });
+    shared.push({
+      name: cut(p.name),
+      ...(p.email ? { email: cut(p.email) } : {}),
+      tags: p.tags.slice(0, 50).map((t) => cut(t, 50)),
+      timeZone: p.timeZone,
+      absences: absences.map((a) => (a.note ? { ...a, note: cut(a.note) } : a)),
+    });
   }
   return {
-    title,
+    title: cut(title),
     timeZone,
     range,
     people: shared,
     meetings: inRange.map((m) => ({
       id: m.id,
-      title: m.title,
+      title: cut(m.title),
       start: m.start,
       end: m.end,
       attendees: m.attendeeIds.map((id) => index.get(id)).filter((i): i is number => i !== undefined),
@@ -355,18 +372,20 @@ export async function decodeCalendar(text: string): Promise<ShareCalendar> {
   kind(o, "c", "calendar");
   if (!str(o.t)) fail("title");
   if (!zone(o.z)) fail("time zone");
-  if (!int(o.s) || !int(o.l) || o.l <= 0) fail("range");
+  const period = range(o.s, o.l, MAX_CALENDAR_DAYS);
   if (!list(o.p, 500) || !list(o.m, 5000)) fail("calendar");
-  const base = o.s * MINUTE;
+  const base = period.start;
   const people = o.p.map(sharedPerson);
   const meetings = o.m.map((v): SharedMeeting => {
     if (!list(v, 5) || v.length !== 5) fail("meeting");
     const [id, title, start, len, attendees] = v;
     if (!str(id, 64) || !str(title) || !int(start) || !int(len) || len <= 0) fail("meeting");
     if (!list(attendees, 500) || !attendees.every((i) => int(i) && i >= 0 && i < people.length)) fail("meeting");
-    return { id, title, start: base + start * MINUTE, end: base + (start + len) * MINUTE, attendees: attendees as number[] };
+    const at = { start: base + start * MINUTE, end: base + (start + len) * MINUTE };
+    if (at.start < EARLIEST || at.end > LATEST) fail("meeting");
+    return { id, title, ...at, attendees: attendees as number[] };
   });
-  return { title: o.t, timeZone: o.z, range: { start: base, end: base + o.l * MINUTE }, people, meetings };
+  return { title: o.t, timeZone: o.z, range: period, people, meetings };
 }
 
 export interface CalendarImport {

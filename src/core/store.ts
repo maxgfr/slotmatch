@@ -1,6 +1,8 @@
 import { toDate, validAbsence } from "./calendar";
 import { isValidTimeZone, localParts, zonedTime } from "./expand";
 import {
+  EARLIEST,
+  LATEST,
   type Absence,
   type AvailabilityException,
   type BusyEvent,
@@ -47,6 +49,7 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isMs = (v: unknown): v is Ms => isNum(v) && v >= EARLIEST && v <= LATEST;
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 function block(v: unknown): WeeklyBlock | null {
@@ -61,13 +64,13 @@ function block(v: unknown): WeeklyBlock | null {
 }
 
 function exception(v: unknown): AvailabilityException | null {
-  if (!isObj(v) || !isNum(v.start) || !isNum(v.end) || v.end <= v.start) return null;
+  if (!isObj(v) || !isMs(v.start) || !isMs(v.end) || v.end <= v.start) return null;
   const kind = v.kind === "busy" || v.kind === "preferred" ? v.kind : "available";
   return { id: isStr(v.id) ? v.id : newId(), start: v.start, end: v.end, kind, ...(isStr(v.note) ? { note: v.note } : {}) };
 }
 
 function busyEvent(v: unknown): BusyEvent | null {
-  if (!isObj(v) || !isNum(v.start) || !isNum(v.end) || v.end <= v.start) return null;
+  if (!isObj(v) || !isMs(v.start) || !isMs(v.end) || v.end <= v.start) return null;
   return { start: v.start, end: v.end, ...(isStr(v.title) ? { title: v.title } : {}) };
 }
 
@@ -104,7 +107,7 @@ function person(v: unknown): Person | null {
 }
 
 function meeting(v: unknown): Meeting | null {
-  if (!isObj(v) || !isStr(v.id) || !isNum(v.start) || !isNum(v.end) || v.end <= v.start) return null;
+  if (!isObj(v) || !isStr(v.id) || !isMs(v.start) || !isMs(v.end) || v.end <= v.start) return null;
   return {
     id: v.id,
     title: isStr(v.title) ? v.title : "",
@@ -165,10 +168,19 @@ export function load(storage: Pick<Storage, "getItem">, fallbackTz = "UTC"): App
 
 export const UNREADABLE_KEY = `${STORAGE_KEY}:unreadable`;
 
+/** Whether reading left entries out: a person, a meeting, or something inside a person. */
+function leftOut(raw: unknown, read: AppState): boolean {
+  if (!isObj(raw)) return false;
+  if (arr(raw.people).length > read.people.length || arr(raw.meetings).length > read.meetings.length) return true;
+  return arr(raw.people).some((p, i) =>
+    (["weekly", "exceptions", "busy", "absences"] as const).some((k) => isObj(p) && arr(p[k]).length > (read.people[i]?.[k].length ?? 0)),
+  );
+}
+
 /**
  * If the stored value exists but cannot be read (damaged, or written by a newer
- * version), copy it aside before the app saves over it. Returns true when a
- * copy was made.
+ * version), entirely or in part, copy it aside before the app saves over it.
+ * Returns true when a copy was made.
  */
 export function preserveUnreadable(storage: Pick<Storage, "getItem" | "setItem">): boolean {
   try {
@@ -176,7 +188,9 @@ export function preserveUnreadable(storage: Pick<Storage, "getItem" | "setItem">
     if (!text) return false;
     let readable = false;
     try {
-      readable = migrate(JSON.parse(text)) !== null;
+      const raw: unknown = JSON.parse(text);
+      const read = migrate(raw);
+      readable = read !== null && !leftOut(raw, read);
     } catch {
       readable = false;
     }
@@ -196,6 +210,28 @@ export function save(state: AppState, storage: Pick<Storage, "setItem">): boolea
   } catch {
     return false;
   }
+}
+
+/**
+ * Apply an edit started from `base` to the person as they are now: only what
+ * was changed is written, so an answer or an absence added meanwhile (in
+ * another tab) stays.
+ */
+export function applyEdit(base: Person, edited: Person, current: Person): Person {
+  const out: Person = { ...edited };
+  const changed = (key: keyof Person) => JSON.stringify(base[key]) !== JSON.stringify(edited[key]);
+  const merge = <T extends { id: string }>(was: T[], next: T[], now: T[]): T[] => {
+    const removed = new Set(was.map((x) => x.id).filter((id) => !next.some((x) => x.id === id)));
+    const known = new Set([...was, ...now].map((x) => x.id));
+    return [...now.filter((x) => !removed.has(x.id)), ...next.filter((x) => !known.has(x.id))];
+  };
+  for (const key of ["name", "email", "kind", "tags", "timeZone", "weekly", "busy"] as const) {
+    if (!changed(key)) Object.assign(out, { [key]: current[key] });
+  }
+  if (!out.email) delete out.email;
+  out.exceptions = merge(base.exceptions, edited.exceptions, current.exceptions);
+  out.absences = merge(base.absences, edited.absences, current.absences);
+  return out;
 }
 
 /* ---------- JSON backup ---------- */
