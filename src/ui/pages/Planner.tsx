@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { exportIcs } from "../../core/ics";
-import { noLongerFree } from "../../core/match";
+import { isBooked, noLongerFree } from "../../core/match";
 import type { Meeting, Requirement } from "../../core/model";
 import { planBatch, type BatchResult } from "../../core/planner";
 import { newId } from "../../core/store";
@@ -138,7 +138,7 @@ export function PlannerPage() {
               plan={result.plan}
               meetings={result.meetings}
               taken={result.taken ?? []}
-              booked={result.meetings.every((m) => state.meetings.some((x) => x.id === m.id))}
+              booked={isBooked(result.meetings, state.meetings)}
               onBook={() => {
                 const { length } = result.meetings;
                 const booking = new Set(result.meetings.map((m) => m.id));

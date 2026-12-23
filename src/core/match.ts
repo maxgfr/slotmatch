@@ -160,6 +160,11 @@ export function findSlots(query: MatchQuery, people: readonly Person[], opts: Ma
   return { slots, expanded, problems };
 }
 
+/** Whether a plan is in the calendar. A plan that placed nobody never is. */
+export function isBooked(planned: readonly Meeting[], booked: readonly Meeting[]): boolean {
+  return planned.length > 0 && planned.every((m) => booked.some((x) => x.id === m.id));
+}
+
 /**
  * The meetings about to be booked whose attendees are no longer all free: found
  * a moment ago, their time may have been taken in another tab since.

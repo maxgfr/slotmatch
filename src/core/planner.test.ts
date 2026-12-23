@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { noLongerFree } from "./match";
+import { isBooked, noLongerFree } from "./match";
 import type { Interval, Meeting, Person, WeeklyBlock } from "./model";
 import { planBatch, type BatchInput } from "./planner";
 
@@ -138,6 +138,14 @@ describe("planBatch", () => {
     for (const p of r.placements) expect(p.panel.sort()).toEqual(["ann", "hal"]);
     expect(overlapsAny(r.placements[0]!.slot, r.placements[1]!.slot)).toBe(false);
   });
+});
+
+test("a plan that placed nobody is not booked", () => {
+  const { placements } = planBatch(input({ candidates: ["dan"] }), [candidate("dan", []), person("eve", [block(0, 9, 17)], ["eng"])]);
+  expect(placements).toEqual([]);
+  expect(isBooked([], [])).toBe(false);
+  const meeting: Meeting = { id: "m", title: "", ...MONDAY, attendeeIds: ["eve"], createdAt: 0 };
+  expect([isBooked([meeting], []), isBooked([meeting], [meeting])]).toEqual([false, true]);
 });
 
 describe("noLongerFree", () => {
