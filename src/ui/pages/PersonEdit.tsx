@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { isValidTimeZone, zonedTime } from "../../core/expand";
-import { parseIcs } from "../../core/ics";
-import { DAY, type AvailabilityException, type Person, type WeeklyBlock } from "../../core/model";
+import { isWholeCalendar, parseIcs } from "../../core/ics";
+import { DAY, type AvailabilityException, type BusyEvent, type Person, type WeeklyBlock } from "../../core/model";
 import { applyEdit, newId } from "../../core/store";
 import { AbsenceForm, AbsenceLine } from "../AbsenceForm";
 import { href, navigate } from "../router";
@@ -71,7 +71,7 @@ export function PersonEditPage({ id }: { id: string }) {
   const [edit, setEdit] = useState<Unsaved | undefined>(() => kept ?? fresh());
   const [cells, setCells] = useState<Cell[]>(() => blocksToCells(edit?.draft.weekly ?? []));
   const [showKept, setShowKept] = useState(kept !== null);
-  const [icsNote, setIcsNote] = useState<{ text: string; warnings: string[] } | null>(null);
+  const [icsNote, setIcsNote] = useState<{ text: string; warnings: string[]; before?: BusyEvent[] } | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -118,10 +118,13 @@ export function PersonEditPage({ id }: { id: string }) {
       tags: [...new Set(tagsText.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))],
     };
     if (!person.email) delete person.email;
-    update((s) => ({
-      ...s,
-      people: s.people.some((p) => p.id === person.id) ? s.people.map((p) => (p.id === person.id ? applyEdit(base, person, p) : p)) : [...s.people, person],
-    }));
+    update(
+      (s) => ({
+        ...s,
+        people: s.people.some((p) => p.id === person.id) ? s.people.map((p) => (p.id === person.id ? applyEdit(base, person, p) : p)) : [...s.people, person],
+      }),
+      `Saved ${person.name}.`,
+    );
     leave();
   };
 
@@ -145,10 +148,14 @@ export function PersonEditPage({ id }: { id: string }) {
       setIcsNote({ text: `${file.name} is not a calendar file (.ics). Nothing was imported.`, warnings: [] });
       return;
     }
+    if (!isWholeCalendar(text)) {
+      setIcsNote({ text: `${file.name} is damaged or was cut short. Nothing was imported: download it again.`, warnings: [] });
+      return;
+    }
     const range = { start: now - 7 * DAY, end: now + 120 * DAY };
     const { events, warnings } = parseIcs(text, { range, defaultTimeZone: draft.timeZone });
     set({ busy: events });
-    setIcsNote({ text: `Imported ${events.length} busy ${events.length === 1 ? "event" : "events"} for the next 4 months.`, warnings });
+    setIcsNote({ text: `Imported ${events.length} busy ${events.length === 1 ? "event" : "events"} for the next 4 months.`, warnings, before: draft.busy });
   };
 
   const upcomingBusy = draft.busy.filter((b) => b.end > now).slice(0, 6);
@@ -298,7 +305,12 @@ export function PersonEditPage({ id }: { id: string }) {
           </div>
           {icsNote && (
             <div className="banner" role="status">
-              {icsNote.text}
+              {icsNote.text}{" "}
+              {icsNote.before && (
+                <button type="button" className="link" onClick={() => (set({ busy: icsNote.before }), setIcsNote(null))}>
+                  Undo
+                </button>
+              )}
               {icsNote.warnings.map((w) => (
                 <div key={w} className="muted">
                   {w}

@@ -191,6 +191,21 @@ export interface ParseResult {
   warnings: string[];
 }
 
+/** Whether every calendar, and every event in it, is closed: a file cut short by a download is not. */
+export function isWholeCalendar(text: string): boolean {
+  const open: string[] = [];
+  let calendars = 0;
+  for (const line of unfold(text)) {
+    const mark = line.trim().match(/^(BEGIN|END):(.+)$/i);
+    if (!mark) continue;
+    const name = mark[2]!.toUpperCase();
+    if (mark[1]!.toUpperCase() === "BEGIN") open.push(name);
+    else if (open.pop() !== name) return false;
+    else if (name === "VCALENDAR") calendars++;
+  }
+  return calendars > 0 && open.length === 0;
+}
+
 type RawEvent = Map<string, Prop[]>;
 
 export function parseIcs(text: string, opts: ParseOptions): ParseResult {

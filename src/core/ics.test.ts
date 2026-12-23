@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { exportIcs, foldLine, parseIcs } from "./ics";
+import { exportIcs, foldLine, isWholeCalendar, parseIcs } from "./ics";
 import type { Meeting, Person } from "./model";
 
 const utc = (iso: string) => Date.parse(iso);
@@ -195,6 +195,17 @@ describe("parseIcs — edge cases", () => {
   });
   test("garbage input yields nothing", () => {
     expect(parseIcs("hello\nworld", { range: OCTOBER, defaultTimeZone: "UTC" }).events).toEqual([]);
+  });
+});
+
+describe("isWholeCalendar", () => {
+  test("a file cut short anywhere is not taken for a calendar without events", () => {
+    expect(isWholeCalendar(GOOGLE)).toBe(true);
+    expect(isWholeCalendar("BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")).toBe(true);
+    expect(isWholeCalendar("BEGIN:VCALENDAR")).toBe(false);
+    const lines = GOOGLE.trimEnd().split(/\r?\n/);
+    for (let n = 0; n < lines.length; n++) expect(isWholeCalendar(lines.slice(0, n).join("\n"))).toBe(false);
+    expect(isWholeCalendar(lines.filter((l) => l !== "END:VEVENT").join("\n"))).toBe(false);
   });
 });
 
