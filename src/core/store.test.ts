@@ -84,6 +84,26 @@ describe("preserveUnreadable", () => {
       expect(s.getItem(UNREADABLE_KEY)).toBe(text);
     }
   });
+  test("without room for the copy, the damaged data is not saved over until there is", () => {
+    class SmallStorage extends MemoryStorage {
+      room = 0;
+      override setItem(k: string, v: string) {
+        const used = [...this.data].reduce((n, [key, text]) => n + (key === k ? 0 : text.length), 0);
+        if (used + v.length > this.room) throw new Error("quota");
+        super.setItem(k, v);
+      }
+    }
+    const state = demoState(NOW);
+    const text = JSON.stringify({ ...state, people: [...state.people, { id: "x", name: 5 }] });
+    const s = new SmallStorage();
+    s.room = text.length + 100;
+    s.setItem(STORAGE_KEY, text);
+    expect(save(load(s), s)).toBe(false);
+    expect(s.getItem(STORAGE_KEY)).toBe(text);
+    s.room *= 2;
+    expect(save(load(s), s)).toBe(true);
+    expect(s.getItem(UNREADABLE_KEY)).toBe(text);
+  });
   test("leaves readable or missing data alone", () => {
     const s = new MemoryStorage();
     expect(preserveUnreadable(s)).toBe(false);

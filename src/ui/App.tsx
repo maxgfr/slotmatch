@@ -10,7 +10,6 @@ import { RequestsPage } from "./pages/Requests";
 import { RespondPage } from "./pages/Respond";
 import { SettingsPage } from "./pages/Settings";
 import { useEffect } from "react";
-import { UNREADABLE_KEY } from "../core/store";
 import { href, useRoute } from "./router";
 import { StoreProvider, useStore } from "./state";
 import { applyUpdate, useUpdateStatus } from "./update";
@@ -29,7 +28,7 @@ const STANDALONE: Record<string, string> = { respond: "Your availability", "cale
 
 function Shell() {
   const route = useRoute();
-  const { state, saved, preserved, undoText, undo, undone } = useStore();
+  const { state, saved, preserved, keptUnder, undoText, undo, undone } = useStore();
   const { status } = useUpdateStatus();
   const section = route.path[0] === "data" ? "settings" : (route.path[0] ?? "people");
 
@@ -115,7 +114,7 @@ function Shell() {
           {preserved === "all"
             ? "Data saved earlier in this browser could not be read, so slotmatch started empty."
             : "Some of the data saved earlier in this browser could not be read and was left out."}{" "}
-          The old data was kept in localStorage under “{UNREADABLE_KEY}”.
+          The old data was kept in localStorage under “{keptUnder}”.
         </p>
       )}
       {undoText && (

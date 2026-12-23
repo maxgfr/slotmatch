@@ -180,30 +180,35 @@ function leftOut(raw: unknown, read: AppState): boolean {
 /**
  * If the stored value exists but cannot be read (damaged, or written by a newer
  * version), entirely or in part, copy it aside before the app saves over it.
- * Returns true when a copy was made.
+ * Returns true when a copy was made, null when one is needed but the browser
+ * refuses it: the stored value is then the only one and must stay as it is.
  */
-export function preserveUnreadable(storage: Pick<Storage, "getItem" | "setItem">): boolean {
+export function preserveUnreadable(storage: Pick<Storage, "getItem" | "setItem">): boolean | null {
+  let text: string | null;
   try {
-    const text = storage.getItem(STORAGE_KEY);
-    if (!text) return false;
-    let readable = false;
-    try {
-      const raw: unknown = JSON.parse(text);
-      const read = migrate(raw);
-      readable = read !== null && !leftOut(raw, read);
-    } catch {
-      readable = false;
-    }
-    if (readable) return false;
-    storage.setItem(UNREADABLE_KEY, text);
-    return true;
+    text = storage.getItem(STORAGE_KEY);
   } catch {
     return false;
   }
+  if (!text) return false;
+  try {
+    const raw: unknown = JSON.parse(text);
+    const read = migrate(raw);
+    if (read !== null && !leftOut(raw, read)) return false;
+  } catch {
+    // Not JSON: copied like the rest.
+  }
+  try {
+    storage.setItem(UNREADABLE_KEY, text);
+    return true;
+  } catch {
+    return null;
+  }
 }
 
-/** Returns false when the browser refuses to store (quota, private mode…). */
-export function save(state: AppState, storage: Pick<Storage, "setItem">): boolean {
+/** Returns false when the browser refuses to store (quota, private mode…) or damaged data has no copy yet. */
+export function save(state: AppState, storage: Pick<Storage, "getItem" | "setItem">): boolean {
+  if (preserveUnreadable(storage) === null) return false;
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(state));
     return true;

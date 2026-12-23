@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { load, preserveUnreadable, save, STORAGE_KEY, type AppState } from "../core/store";
+import { load, preserveUnreadable, save, STORAGE_KEY, UNREADABLE_KEY, type AppState } from "../core/store";
 import type { Ms } from "../core/model";
 
 /* ---------- store ---------- */
@@ -14,8 +14,10 @@ interface Store {
   undone: number;
   /** False when the last save to localStorage failed. */
   saved: boolean;
-  /** Set when stored data could not be read, in whole or in part, and was copied aside. */
+  /** Set when stored data could not be read, in whole or in part. */
   preserved: "all" | "part" | null;
+  /** The localStorage key that holds that data. */
+  keptUnder: string;
 }
 
 const StoreContext = createContext<Store | null>(null);
@@ -49,11 +51,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Copy unreadable data aside before the first save replaces it.
   const [copied] = useState(() => {
     const s = storage();
-    return s !== null && preserveUnreadable(s);
+    return s === null ? false : preserveUnreadable(s);
   });
+  // Without room for a copy, nothing is saved and the old data stays where it was.
+  const [keptUnder, setKeptUnder] = useState(copied === null ? STORAGE_KEY : UNREADABLE_KEY);
   const [firstText] = useState(storedText);
   const [state, setState] = useState<AppState>(() => load(storage() ?? memory, browserTimeZone()));
-  const [preserved] = useState(() => (!copied ? null : state.people.length || state.meetings.length ? ("part" as const) : ("all" as const)));
+  const [preserved] = useState(() => (copied === false ? null : state.people.length || state.meetings.length ? ("part" as const) : ("all" as const)));
   const [saved, setSaved] = useState(true);
   const [undoable, setUndoable] = useState<{ text: string; before: AppState } | null>(null);
   const [undone, setUndone] = useState(0);
@@ -66,7 +70,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState(next);
     const s = storage();
     const ok = s !== null && save(next, s);
-    if (ok) seen.current = storedText();
+    if (ok) {
+      seen.current = storedText();
+      setKeptUnder(UNREADABLE_KEY);
+    }
     setSaved(ok);
   }, []);
 
@@ -109,8 +116,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const undoText = undoable?.text ?? null;
   const value = useMemo(
-    () => ({ state, update, undoText, undo, undone, saved, preserved }),
-    [state, update, undoText, undo, undone, saved, preserved],
+    () => ({ state, update, undoText, undo, undone, saved, preserved, keptUnder }),
+    [state, update, undoText, undo, undone, saved, preserved, keptUnder],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
