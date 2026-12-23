@@ -246,6 +246,16 @@ describe("calendar link", () => {
     expect([again.newPeople, again.absences, again.meetings]).toEqual([0, 0, 0]);
     expect(again.state).toEqual(first.state);
   });
+
+  test("a link for a part of the team leaves the other attendees in the meeting", () => {
+    const sync: Meeting = { id: "m3", title: "Sync", start: RANGE.start, end: RANGE.start + H, attendeeIds: ["Ben", "Ana", "Cyd"], createdAt: 5 };
+    const base = { ...emptyState("UTC"), people: [ana, ben, cyd], meetings: [sync] };
+    const same = applyCalendar(base, buildCalendar([ana], [sync], RANGE, "Ana only", "UTC"), 42);
+    expect([same.state.meetings, same.meetings]).toEqual([[sync], 0]);
+    // Ana is in the link, but no longer in the meeting.
+    const without = buildCalendar([ana, ben], [{ ...sync, attendeeIds: ["Ben"] }], RANGE, "Without Ana", "UTC");
+    expect(applyCalendar(base, without, 42).state.meetings[0]!.attendeeIds).toEqual(["Ben", "Cyd"]);
+  });
 });
 
 describe("links that would freeze or break the page", () => {

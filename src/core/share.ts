@@ -400,7 +400,8 @@ export interface CalendarImport {
 /**
  * Merge a shared calendar into local data. People are matched by email, then
  * by name; absences and meetings are upserted by id, so importing the same
- * link twice changes nothing.
+ * link twice changes nothing. A link made for one tag names only some of the
+ * attendees: those it does not know about stay in the meeting.
  */
 export function applyCalendar(state: AppState, cal: ShareCalendar, now: Ms): CalendarImport {
   const norm = (s: string) => s.trim().toLowerCase();
@@ -440,12 +441,14 @@ export function applyCalendar(state: AppState, cal: ShareCalendar, now: Ms): Cal
   let changed = 0;
   for (const sm of cal.meetings) {
     const old = meetings.get(sm.id);
+    const attending = sm.attendees.map((i) => localIds[i]!);
+    const kept = (old?.attendeeIds ?? []).filter((id) => attending.includes(id) || !localIds.includes(id));
     const m: Meeting = {
       id: sm.id,
       title: sm.title,
       start: sm.start,
       end: sm.end,
-      attendeeIds: [...new Set(sm.attendees.map((i) => localIds[i]!))],
+      attendeeIds: [...new Set([...kept, ...attending])],
       createdAt: old?.createdAt ?? now,
     };
     if (old && JSON.stringify(old) === JSON.stringify(m)) continue;
