@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>About slotmatch, a scheduler for groups and interviews</title>
+<meta name="description" content="How slotmatch finds a common time for a group, asks an outsider for free hours by link, plans a day of interviews, and why nothing is stored on a server.">
+<link rel="canonical" href="https://slotmatch.maxgfr.fr/about/">
+<link rel="alternate" hreflang="en" href="https://slotmatch.maxgfr.fr/about/">
+<link rel="alternate" hreflang="fr" href="https://slotmatch.maxgfr.fr/about/fr/">
+<link rel="alternate" hreflang="x-default" href="https://slotmatch.maxgfr.fr/about/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="slotmatch">
+<meta property="og:title" content="About slotmatch, a scheduler for groups and interviews">
+<meta property="og:description" content="How slotmatch finds a common time for a group, asks an outsider for free hours by link, plans a day of interviews, and why nothing is stored on a server.">
+<meta property="og:url" content="https://slotmatch.maxgfr.fr/about/">
+<meta property="og:image" content="https://slotmatch.maxgfr.fr/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"slotmatch","url":"https://slotmatch.maxgfr.fr/","description":"How slotmatch finds a common time for a group, asks an outsider for free hours by link, plans a day of interviews, and why nothing is stored on a server.","image":"https://slotmatch.maxgfr.fr/og.png","applicationCategory":"BusinessApplication","operatingSystem":"Any","inLanguage":["en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"sameAs":"https://github.com/maxgfr/slotmatch","author":{"@type":"Person","name":"Maxime Golfier","url":"https://maxgfr.fr/"}}</script>
+<link rel="icon" href="../icon.svg">
+<style>
+:root{color-scheme:light dark;--accent:#0f766e;--bg:#fff;--fg:#17181c;--soft:#5a5d66;--line:#e3e4e8}
+@media (prefers-color-scheme:dark){:root{--accent:color-mix(in oklab,#0f766e 45%,#fff);--bg:#121317;--fg:#eceded;--soft:#a5a8b1;--line:#2b2d34}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:1.0625rem/1.6 system-ui,sans-serif}
+main,header,footer{max-width:42rem;margin:0 auto;padding:0 1.25rem}header{display:flex;align-items:center;gap:.75rem;padding-top:2rem}
+header img{width:2.5rem;height:2.5rem;border-radius:.5rem}header a.name{color:inherit;font-weight:600;text-decoration:none}header a.lang{margin-left:auto}
+h1{font-size:clamp(1.75rem,1.3rem + 2vw,2.5rem);line-height:1.15;letter-spacing:-.02em;margin:2.5rem 0 1rem;text-wrap:balance}
+h2{font-size:1.25rem;line-height:1.3;margin:2.5rem 0 .5rem}h3{font-size:1.0625rem;margin:1.25rem 0 .25rem}p{margin:.5rem 0;text-wrap:pretty}ul{padding-left:1.25rem}li{margin:.25rem 0}
+a{color:var(--accent);text-underline-offset:.2em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:.25rem}
+a.open{display:inline-block;margin:1.25rem 0;padding:.75rem 1.25rem;border-radius:.625rem;background:var(--accent);color:var(--bg);font-weight:600;text-decoration:none}
+footer{margin-top:3rem;padding-top:1.25rem;padding-bottom:3rem;border-top:1px solid var(--line);color:var(--soft)}
+</style>
+</head>
+<body>
+<header><img src="../icon.svg" alt="" width="40" height="40"><a class="name" href="../">slotmatch</a><a class="lang" hreflang="fr" lang="fr" href="fr/">En français</a></header>
+<main>
+<h1>Find the hour that suits everybody</h1>
+<p>slotmatch looks for meeting times that work for several people, even when they live in different time zones. You say who must be there, and it lists the possible slots with the reasons for their order.</p>
+<p>It was made for the person who has to fit people together: a recruiter with a panel of interviewers, a team lead with colleagues in three countries, an association that wants one evening a month.</p>
+<p><a class="open" href="../">Open slotmatch</a></p>
+<h2>Describe people once</h2>
+<p>For each person you paint the usual week on a grid: free hours and preferred hours, in their own time zone. Holidays, half days and exceptions are added on top. A calendar file from Google, Outlook or Apple can be imported to block the busy times.</p>
+<h2>Ask for a rule, not only for names</h2>
+<p>You can require a given person, or two people among the engineers, or one from a list of five. slotmatch then tries every quarter of an hour and never counts the same person twice. The score of a slot is explained: share of preferred hours, time of day, how soon it comes, who already has many meetings that week.</p>
+<h2>Someone outside the team</h2>
+<p>Send a link. The person paints the free hours in the browser, in their own time zone, and sends another link back. They do not see your data and do not sign up. The answer travels inside the link itself.</p>
+<h2>Interviews and absences</h2>
+<ul>
+<li>an interview day: one slot and a full panel for each candidate, with a daily limit for each interviewer</li>
+<li>a heat map of how many people are free at each hour, and where you are short</li>
+<li>a team calendar of absences and booked meetings, shared as a read-only link or an .ics file</li>
+</ul>
+<h2>Where the data lives</h2>
+<p>In your browser. No server receives the names or the hours. The other side of that choice is that slotmatch does not connect to live calendars, sends no invitation and does not follow you to another device: use the .ics files and the backup for that. A link you send contains the data it shows, so send it only to the people concerned.</p>
+<h2>Questions</h2>
+<h3>Do participants need an account?</h3>
+<p>No, neither they nor you.</p>
+<h3>Does it stay in sync with Google Calendar?</h3>
+<p>No. It imports a calendar file as it is that day. Import a new one when the calendar has changed. Meetings you book are downloaded as .ics files.</p>
+<h3>What about daylight saving time?</h3>
+<p>Hours are kept in the time zone of each person, so nine in the morning stays nine in the morning when the clocks change.</p>
+<h3>Is there a limit on the number of people?</h3>
+<p>None is set. Everything is computed on your device, so a very large group takes longer.</p>
+<h3>Is it free?</h3>
+<p>Yes. The code is on GitHub. The interface is in English.</p>
+</main>
+<footer>
+<p><a href="https://github.com/maxgfr/slotmatch">Source code on GitHub</a>. Made by <a href="https://maxgfr.fr/">Maxime Golfier</a>.</p>
+<p>Other apps: <a href="https://kanbo.maxgfr.fr/">Kanbo</a>, <a href="https://today.maxgfr.fr/">Today</a>, <a href="https://nook.maxgfr.fr/">Nook</a>, <a href="https://ephemeral.maxgfr.fr/">Ephemeral</a>.</p>
+</footer>
+</body>
+</html>

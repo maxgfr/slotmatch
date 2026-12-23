@@ -4,6 +4,7 @@
  * newer one is online.
  */
 import { $ } from "bun";
+import { cp } from "node:fs/promises";
 import { join } from "node:path";
 import pkg from "../package.json";
 
@@ -27,8 +28,9 @@ if (!result.success) {
   for (const log of result.logs) console.error(log);
   process.exit(1);
 }
-// Published as it is: it hands over what the browser kept under the former address.
-await Bun.write(join(DIST, "move.html"), Bun.file(join(ROOT, "public", "move.html")));
+// Published as they are: move.html, which hands over what the browser kept under the former
+// address, and what search engines read (about pages, sitemap.xml, robots.txt).
+await cp(join(ROOT, "public"), DIST, { recursive: true });
 await Bun.write(join(DIST, "version.json"), JSON.stringify(build, null, 2) + "\n");
 for (const out of result.outputs) console.log(`  ${out.path.slice(DIST.length + 1)}  ${(out.size / 1024).toFixed(1)} KB`);
 console.log(`built ${build.version} (${build.commit.slice(0, 7)}) at ${build.builtAt}`);

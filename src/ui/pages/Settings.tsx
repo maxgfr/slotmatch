@@ -182,6 +182,9 @@ function AppCard({ timeZone }: { timeZone: string }) {
         <a className="button" href={`${REPOSITORY}/commits/main`} target="_blank" rel="noopener">
           Changes
         </a>
+        <a className="button" href="./about/" target="_blank" rel="noopener">
+          About
+        </a>
       </div>
       <p className="muted small">Updating reloads the page with the latest version. People, meetings and settings stay in this browser.</p>
     </section>

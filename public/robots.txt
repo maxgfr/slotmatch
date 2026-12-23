@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://slotmatch.maxgfr.fr/sitemap.xml

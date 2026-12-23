@@ -25,6 +25,9 @@ const NAV = [
   { path: "settings", label: "Settings" },
 ];
 
+/** The title of index.html, for the address without a page: read before anything replaces it. */
+const HOME_TITLE = document.title;
+
 const STANDALONE: Record<string, string> = { respond: "Your availability", "calendar-view": "Team calendar", import: "Answer" };
 
 function Shell() {
@@ -115,9 +118,9 @@ function Shell() {
 
 function Router() {
   const route = useRoute();
-  const page = NAV.find((n) => n.path === (route.path[0] ?? "people"))?.label ?? STANDALONE[route.path[0] ?? ""];
+  const page = NAV.find((n) => n.path === route.path[0])?.label ?? STANDALONE[route.path[0] ?? ""];
   useEffect(() => {
-    document.title = page ? `${page} · slotmatch` : "slotmatch";
+    document.title = page ? `${page} · slotmatch` : HOME_TITLE;
   }, [page]);
   // The respondent's page stands alone: no navigation, no access to local data.
   if (route.path[0] === "respond") return <RespondPage key={route.params.get("d") ?? ""} data={route.params.get("d") ?? ""} />;

@@ -82,7 +82,7 @@ bun test             # unit tests
 bun run typecheck    # tsc --noEmit
 bun run build        # production build into dist/ (relative asset paths) + dist/version.json
 bun run preview      # serve dist/ at the root, as on its own domain (PORT=4173)
-bun scripts/preview.ts --check   # start, check index, move.html and every asset answer 200, stop
+bun scripts/preview.ts --check   # start, check index, the static pages and every asset answer 200, stop
 ```
 
 ## Publish
