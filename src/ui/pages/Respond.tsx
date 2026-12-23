@@ -182,7 +182,7 @@ function RespondForm({ request, data }: { request: ShareRequest; data: string })
             <div className="actions">
               <button onClick={async () => setCopied(await copyText(link))}>{copied ? "Copied" : "Copy link"}</button>
             </div>
-            <p className="muted small">Your answer lives only inside this link. Nothing was sent anywhere.</p>
+            <p className="muted small">Your answer is in this link, and this tab keeps it until you close it. Nothing was sent anywhere.</p>
           </div>
         )}
       </div>
