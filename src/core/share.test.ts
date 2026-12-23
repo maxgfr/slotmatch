@@ -95,8 +95,8 @@ describe("response links", () => {
   });
 
   test("a busy week fits in a URL under 2000 characters", async () => {
-    const url = shareUrl("https://maxgfr.github.io/slotmatch/", "import", await encodeResponse(busyWeek()));
-    expect(url.startsWith("https://maxgfr.github.io/slotmatch/#/import?d=")).toBe(true);
+    const url = shareUrl("https://slotmatch.maxgfr.fr/", "import", await encodeResponse(busyWeek()));
+    expect(url.startsWith("https://slotmatch.maxgfr.fr/#/import?d=")).toBe(true);
     expect(url.length).toBeLessThan(2000);
   });
 

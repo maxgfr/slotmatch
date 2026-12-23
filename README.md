@@ -2,7 +2,7 @@
 
 Find meeting times that work for a group of people across time zones, with panel rules. It runs entirely in the browser: no account and no backend. Everything is stored in `localStorage`, and data moves between people only inside share links.
 
-Live (once published): https://maxgfr.github.io/slotmatch/
+Live (once published): https://slotmatch.maxgfr.fr/
 
 ## Features
 
@@ -81,8 +81,8 @@ bun run dev          # dev server with hot reload
 bun test             # unit tests
 bun run typecheck    # tsc --noEmit
 bun run build        # production build into dist/ (relative asset paths) + dist/version.json
-bun run preview      # serve dist/ under /slotmatch/ like GitHub Pages (PORT=4173)
-bun scripts/preview.ts --check   # start, check index and every asset answer 200, stop
+bun run preview      # serve dist/ at the root, as on its own domain (PORT=4173)
+bun scripts/preview.ts --check   # start, check index, move.html and every asset answer 200, stop
 ```
 
 ## Publish
@@ -91,11 +91,11 @@ The workflow `.github/workflows/pages.yml` tests, typechecks, builds and deploys
 
 `scripts/build.ts` bakes the version from `package.json`, the commit (`GITHUB_SHA` in CI, the local `HEAD` otherwise) and the build time into the app, and writes the same to `dist/version.json`. To check the live site:
 
-- open **Settings** on https://maxgfr.github.io/slotmatch/: *Online* says **Up to date** when the page you run is the deployed one, and *Health* should show every check passed;
+- open **Settings** on https://slotmatch.maxgfr.fr/: *Online* says **Up to date** when the page you run is the deployed one, and *Health* should show every check passed;
 - or compare the deployed commit with `main`:
 
   ```sh
-  curl -s https://maxgfr.github.io/slotmatch/version.json
+  curl -s https://slotmatch.maxgfr.fr/version.json
   git rev-parse origin/main
   gh run list --limit 1   # the deploy for the last push
   ```
