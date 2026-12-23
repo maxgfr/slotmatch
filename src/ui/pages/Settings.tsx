@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { selfTest, type Check } from "../../core/health";
-import { demoState, emptyState, exportJson, ImportError, importJson, STATE_VERSION, STORAGE_KEY, type AppState } from "../../core/store";
+import { demoState, exportJson, ImportError, importJson, STATE_VERSION, STORAGE_KEY, type AppState } from "../../core/store";
 import { download, fmtDuration, fmtDay, fmtMinutes, fmtTime, isoDate, parseMinutes, TimeZoneSelect, TIME_ZONES, useStore } from "../state";
 import { applyUpdate, BUILD, REPOSITORY, useUpdateStatus } from "../update";
 
 export function SettingsPage() {
-  const { state, update } = useStore();
+  const { state, update, deleteAll } = useStore();
   const [mode, setMode] = useState<"merge" | "replace">("merge");
   const [message, setMessage] = useState<{ kind: "ok" | "warn"; text: string } | null>(null);
   const s = state.settings;
@@ -32,8 +32,8 @@ export function SettingsPage() {
   };
 
   const reset = () => {
-    if (!confirm("Delete all people and meetings from this browser? Export a backup first if you need one.")) return;
-    update((st) => ({ ...emptyState(st.settings.timeZone), settings: st.settings }), "All data deleted.");
+    if (!confirm("Delete all people, meetings and unfinished edits from this browser? Export a backup first if you need one.")) return;
+    deleteAll();
     setMessage(null);
   };
 

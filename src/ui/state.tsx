@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { load, preserveUnreadable, save, STORAGE_KEY, UNREADABLE_KEY, type AppState } from "../core/store";
+import { dropKept, emptyState, load, preserveUnreadable, save, STORAGE_KEY, UNREADABLE_KEY, type AppState } from "../core/store";
 import type { Ms } from "../core/model";
 
 /* ---------- store ---------- */
@@ -7,7 +7,9 @@ import type { Ms } from "../core/model";
 interface Store {
   state: AppState;
   /** With `undoText` ("Meeting cancelled."), the change can be undone until the next one. */
-  update: (fn: (s: AppState) => AppState, undoText?: string) => void;
+  update: (fn: (s: AppState) => AppState, undoText?: string, onUndo?: () => void) => void;
+  /** Deletes the people, the meetings and everything kept beside them. Settings stay. */
+  deleteAll: () => void;
   undoText: string | null;
   undo: () => void;
   /** How many changes were undone: a form opened before one starts again from the data. */
@@ -29,6 +31,14 @@ export function browserTimeZone(): string {
 function storage(): Storage | null {
   try {
     return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function session(): Storage | null {
+  try {
+    return window.sessionStorage;
   } catch {
     return null;
   }
@@ -57,9 +67,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [keptUnder, setKeptUnder] = useState(copied === null ? STORAGE_KEY : UNREADABLE_KEY);
   const [firstText] = useState(storedText);
   const [state, setState] = useState<AppState>(() => load(storage() ?? memory, browserTimeZone()));
-  const [preserved] = useState(() => (copied === false ? null : state.people.length || state.meetings.length ? ("part" as const) : ("all" as const)));
+  const [preserved, setPreserved] = useState(() => (copied === false ? null : state.people.length || state.meetings.length ? ("part" as const) : ("all" as const)));
   const [saved, setSaved] = useState(true);
-  const [undoable, setUndoable] = useState<{ text: string; before: AppState } | null>(null);
+  const [undoable, setUndoable] = useState<{ text: string; before: AppState; onUndo?: () => void } | null>(null);
   const [undone, setUndone] = useState(0);
   const current = useRef(state);
   /** The stored text this tab last read or wrote. */
@@ -93,21 +103,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const update = useCallback(
-    (fn: (s: AppState) => AppState, undoText?: string) => {
+    (fn: (s: AppState) => AppState, undoText?: string, onUndo?: () => void) => {
       // A tab that slept may not know yet what another one saved: start from that, never from an older copy.
       const text = storedText();
       const before = text !== null && text !== seen.current ? load(storage() ?? memory, browserTimeZone()) : current.current;
       commit(fn(before));
-      setUndoable(undoText ? { text: undoText, before } : null);
+      setUndoable(undoText ? { text: undoText, before, onUndo } : null);
     },
     [commit],
   );
   const undo = useCallback(() => {
     if (!undoable) return;
+    undoable.onUndo?.();
     commit(undoable.before);
     setUndoable(null);
     setUndone((n) => n + 1);
   }, [undoable, commit]);
+  const deleteAll = useCallback(() => {
+    let putBack = () => {};
+    update(
+      (s) => {
+        putBack = dropKept(session(), storage());
+        return { ...emptyState(), settings: s.settings };
+      },
+      "All data deleted.",
+      () => (putBack(), setPreserved(preserved)),
+    );
+    setPreserved(null);
+  }, [update, preserved]);
   useEffect(() => {
     if (!undoable) return;
     const timer = setTimeout(() => setUndoable(null), UNDO_MS);
@@ -116,8 +139,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const undoText = undoable?.text ?? null;
   const value = useMemo(
-    () => ({ state, update, undoText, undo, undone, saved, preserved, keptUnder }),
-    [state, update, undoText, undo, undone, saved, preserved, keptUnder],
+    () => ({ state, update, deleteAll, undoText, undo, undone, saved, preserved, keptUnder }),
+    [state, update, deleteAll, undoText, undo, undone, saved, preserved, keptUnder],
   );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

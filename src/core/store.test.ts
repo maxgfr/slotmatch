@@ -3,6 +3,7 @@ import { findSlots } from "./match";
 import {
   applyEdit,
   demoState,
+  dropKept,
   emptyState,
   exportJson,
   ImportError,
@@ -110,6 +111,44 @@ describe("preserveUnreadable", () => {
     save(demoState(NOW), s);
     expect(preserveUnreadable(s)).toBe(false);
     expect(s.getItem(UNREADABLE_KEY)).toBeNull();
+  });
+});
+
+describe("dropKept", () => {
+  class FullStorage extends MemoryStorage {
+    get length() {
+      return this.data.size;
+    }
+    key(i: number) {
+      return [...this.data.keys()][i] ?? null;
+    }
+    removeItem(k: string) {
+      this.data.delete(k);
+    }
+  }
+  test("deleting everything drops the unfinished edits and the unreadable copy, and can be undone", () => {
+    const session = new FullStorage();
+    session.setItem("slotmatch:draft:demo-alice", "{}");
+    session.setItem("slotmatch:draft:new", "{}");
+    session.setItem("slotmatch:match", "{}");
+    session.setItem("other-site:draft", "{}");
+    const local = new FullStorage();
+    local.setItem(STORAGE_KEY, "{broken json");
+    local.setItem(UNREADABLE_KEY, "{broken earlier");
+    local.setItem("other-site", "{}");
+    const [was, had] = [new Map(session.data), new Map(local.data)];
+
+    const putBack = dropKept(session, local);
+    expect([...session.data.keys(), ...local.data.keys()]).toEqual(["other-site:draft", "other-site"]);
+    expect(save(emptyState(), local)).toBe(true);
+    expect(local.getItem(UNREADABLE_KEY)).toBeNull();
+
+    putBack();
+    expect([...session.data].sort()).toEqual([...was].sort());
+    expect([...local.data].sort()).toEqual([...had].sort());
+  });
+  test("blocked storage is no obstacle", () => {
+    expect(() => dropKept(null, null)()).not.toThrow();
   });
 });
 

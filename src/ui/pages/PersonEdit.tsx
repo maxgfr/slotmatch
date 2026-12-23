@@ -66,7 +66,8 @@ export function PersonEditPage({ id }: { id: string }) {
   const isNew = id === "new";
   const existing = state.people.find((p) => p.id === id);
   const sessionKey = `draft:${id}`;
-  const [kept] = useState(() => readSession<Unsaved>(sessionKey));
+  // Someone deleted since (in another tab) does not come back through an edit left unfinished here.
+  const [kept] = useState(() => (isNew || existing ? readSession<Unsaved>(sessionKey) : null));
   const fresh = () => (isNew ? startEdit(blankPerson(browserTimeZone())) : existing && startEdit(existing));
   const [edit, setEdit] = useState<Unsaved | undefined>(() => kept ?? fresh());
   const [cells, setCells] = useState<Cell[]>(() => blocksToCells(edit?.draft.weekly ?? []));

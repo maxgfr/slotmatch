@@ -217,6 +217,35 @@ export function save(state: AppState, storage: Pick<Storage, "getItem" | "setIte
   }
 }
 
+type KeyStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
+
+/**
+ * Take out what is kept beside the saved data: the forms and unfinished edits
+ * of this tab, and the copy of what could not be read. Returns how to put it back.
+ */
+export function dropKept(session: KeyStorage | null, local: KeyStorage | null): () => void {
+  const back: (() => void)[] = [];
+  const drop = (storage: KeyStorage, key: string) => {
+    const text = storage.getItem(key);
+    if (text === null) return;
+    storage.removeItem(key);
+    back.unshift(() => storage.setItem(key, text));
+  };
+  if (session) {
+    const keys = Array.from({ length: session.length }, (_, i) => session.key(i));
+    for (const key of keys) if (key?.startsWith("slotmatch:")) drop(session, key);
+  }
+  // The stored value itself: were it damaged, the next save would copy it aside again.
+  if (local) for (const key of [UNREADABLE_KEY, STORAGE_KEY]) drop(local, key);
+  return () => {
+    try {
+      for (const put of back) put();
+    } catch {
+      // Storage filled up meanwhile: the people and meetings still come back.
+    }
+  };
+}
+
 /**
  * Apply an edit started from `base` to the person as they are now: only what
  * was changed is written, so an answer or an absence added meanwhile (in
