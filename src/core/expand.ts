@@ -25,8 +25,23 @@ export interface LocalParts {
   minutes: number;
 }
 
+/**
+ * Remembers what `read` answers for an instant in a zone. Time zone maths goes
+ * through `Intl`, and planning asks about the same few instants again and again.
+ */
+export function perInstant<T>(read: (ms: Ms, timeZone: string) => T): (ms: Ms, timeZone: string) => T {
+  const zones = new Map<string, Map<Ms, T>>();
+  return (ms, timeZone) => {
+    let known = zones.get(timeZone);
+    if (!known || known.size >= 20_000) zones.set(timeZone, (known = new Map()));
+    let value = known.get(ms);
+    if (value === undefined) known.set(ms, (value = read(ms, timeZone)));
+    return value;
+  };
+}
+
 /** Wall-clock parts of an instant in `timeZone`. */
-export function localParts(ms: Ms, timeZone: string): LocalParts {
+export const localParts = perInstant((ms: Ms, timeZone: string): Readonly<LocalParts> => {
   const d = new TZDate(ms, timeZone);
   return {
     year: d.getFullYear(),
@@ -35,7 +50,7 @@ export function localParts(ms: Ms, timeZone: string): LocalParts {
     weekday: ((d.getDay() + 6) % 7) as Weekday,
     minutes: d.getHours() * 60 + d.getMinutes(),
   };
-}
+});
 
 /**
  * Instant of a local wall-clock time. `day` and `minutes` may overflow
@@ -53,10 +68,10 @@ export function startOfLocalDay(ms: Ms, timeZone: string): Ms {
 }
 
 /** Instant of local midnight starting the Monday of the week that contains `ms`. */
-export function startOfLocalWeek(ms: Ms, timeZone: string): Ms {
+export const startOfLocalWeek = perInstant((ms: Ms, timeZone: string): Ms => {
   const p = localParts(ms, timeZone);
   return zonedTime(p.year, p.month, p.day - p.weekday, 0, timeZone);
-}
+});
 
 /** Local midnights from the day containing `range.start` to the one containing `range.end - 1`. */
 export function localDays(range: Interval, timeZone: string): Ms[] {

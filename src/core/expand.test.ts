@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { expandPerson, localDays, localParts, startOfLocalWeek, zonedTime } from "./expand";
+import { expandPerson, localDays, localParts, perInstant, startOfLocalWeek, zonedTime } from "./expand";
 import { HOUR, type Person } from "./model";
 
 const utc = (iso: string) => Date.parse(iso);
@@ -34,6 +34,16 @@ describe("tz helpers", () => {
   test("zonedTime handles minute 1440 as next midnight", () => {
     expect(iso(zonedTime(2026, 9, 12, 1440, "UTC"))).toBe("2026-10-13T00:00:00.000Z");
   });
+  test("perInstant reads an instant once per zone", () => {
+    const asked: string[] = [];
+    const read = perInstant((ms, zone) => {
+      asked.push(`${ms}@${zone}`);
+      return ms;
+    });
+    expect([read(0, "UTC"), read(0, "UTC"), read(1, "UTC"), read(0, "Europe/Paris")]).toEqual([0, 0, 1, 0]);
+    expect(asked).toEqual(["0@UTC", "1@UTC", "0@Europe/Paris"]);
+  });
+
   test("startOfLocalWeek", () => {
     expect(iso(startOfLocalWeek(utc("2026-10-15T12:00:00Z"), "Europe/Paris"))).toBe(
       "2026-10-11T22:00:00.000Z",
