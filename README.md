@@ -2,7 +2,9 @@
 
 Find meeting times that work for a group of people across time zones, with panel rules. It runs entirely in the browser: no account and no backend. Everything is stored in `localStorage`, and data moves between people only inside share links.
 
-Live (once published): https://slotmatch.maxgfr.fr/
+[![Demo: an interview slot is found for a candidate in Tokyo, an engineer and someone from HR, booked, then seen in the team calendar](docs/demo.webp)](https://slotmatch.maxgfr.fr/)
+
+Live: https://slotmatch.maxgfr.fr/
 
 ## Features
 
