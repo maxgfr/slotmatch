@@ -268,6 +268,17 @@ export function applyEdit(base: Person, edited: Person, current: Person): Person
   return out;
 }
 
+/**
+ * People with an edit saved. `base` is the person as they were when the edit
+ * started, null for someone new. Null when the person was deleted meanwhile (in
+ * another tab): saving would bring them back.
+ */
+export function saveEdit(people: readonly Person[], base: Person | null, edited: Person): Person[] | null {
+  if (!base) return [...people, edited];
+  if (!people.some((p) => p.id === edited.id)) return null;
+  return people.map((p) => (p.id === edited.id ? applyEdit(base, edited, p) : p));
+}
+
 /* ---------- JSON backup ---------- */
 
 export function exportJson(state: AppState): string {

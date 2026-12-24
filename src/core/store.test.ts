@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { findSlots } from "./match";
+import type { Person } from "./model";
 import {
   applyEdit,
   demoState,
@@ -12,6 +13,7 @@ import {
   migrate,
   preserveUnreadable,
   save,
+  saveEdit,
   STORAGE_KEY,
   UNREADABLE_KEY,
   type AppState,
@@ -229,6 +231,18 @@ describe("applyEdit", () => {
     const out = applyEdit(base, { ...rest, absences: [] }, base);
     expect(out.absences).toEqual([]);
     expect("email" in out).toBe(false);
+  });
+});
+
+describe("saveEdit", () => {
+  const [alice, bruno] = demoState(NOW).people as [Person, Person];
+
+  test("an edit of someone deleted meanwhile does not bring them back", () => {
+    expect(saveEdit([alice], bruno, { ...bruno, name: "Bruno C." })).toBeNull();
+  });
+  test("a new person is added, an edited one stays in place", () => {
+    expect(saveEdit([alice], null, bruno)).toEqual([alice, bruno]);
+    expect(saveEdit([alice, bruno], alice, { ...alice, name: "Alice M." })!.map((p) => p.name)).toEqual(["Alice M.", "Bruno Costa"]);
   });
 });
 

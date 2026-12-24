@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { isValidTimeZone, zonedTime } from "../../core/expand";
 import { isWholeCalendar, parseIcs } from "../../core/ics";
 import { DAY, type AvailabilityException, type BusyEvent, type Person, type WeeklyBlock } from "../../core/model";
-import { applyEdit, newId } from "../../core/store";
+import { newId, saveEdit } from "../../core/store";
 import { AbsenceForm, AbsenceLine } from "../AbsenceForm";
 import { href, navigate } from "../router";
 import { browserTimeZone, fmtSlot, isoDate, parseMinutes, readSession, TimeZoneSelect, useStore, writeSession } from "../state";
@@ -119,14 +119,14 @@ export function PersonEditPage({ id }: { id: string }) {
       tags: [...new Set(tagsText.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))],
     };
     if (!person.email) delete person.email;
-    update(
-      (s) => ({
-        ...s,
-        people: s.people.some((p) => p.id === person.id) ? s.people.map((p) => (p.id === person.id ? applyEdit(base, person, p) : p)) : [...s.people, person],
-      }),
-      `Saved ${person.name}.`,
-    );
-    leave();
+    let gone = false;
+    update((s) => {
+      const people = saveEdit(s.people, isNew ? null : base, person);
+      gone = !people;
+      return people ? { ...s, people } : s;
+    }, `Saved ${person.name}.`);
+    if (gone) setError("Nothing was saved: this person was deleted in another tab.");
+    else leave();
   };
 
   const onDelete = () => {
