@@ -289,6 +289,20 @@ export class ImportError extends Error {
   override name = "ImportError";
 }
 
+/**
+ * Whether a backup holds entries that reading leaves out: they would be missing
+ * after an import, and with `replace` nothing of them would stay.
+ */
+export function partlyUnreadable(text: string): boolean {
+  try {
+    const raw: unknown = JSON.parse(text);
+    const read = migrate(raw);
+    return read !== null && leftOut(raw, read);
+  } catch {
+    return false;
+  }
+}
+
 /** `replace` swaps people and meetings; `merge` upserts them by id. Settings are kept. */
 export function importJson(current: AppState, text: string, mode: "merge" | "replace"): AppState {
   let raw: unknown;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { selfTest, type Check } from "../../core/health";
-import { demoState, exportJson, ImportError, importJson, STATE_VERSION, STORAGE_KEY, type AppState } from "../../core/store";
+import { demoState, exportJson, ImportError, importJson, partlyUnreadable, STATE_VERSION, STORAGE_KEY, type AppState } from "../../core/store";
 import { download, fmtDuration, fmtDay, fmtMinutes, fmtTime, isoDate, parseMinutes, TimeZoneSelect, TIME_ZONES, useStore } from "../state";
 import { applyUpdate, BUILD, REPOSITORY, useUpdateStatus } from "../update";
 
@@ -15,6 +15,7 @@ export function SettingsPage() {
     if (!file) return;
     try {
       const text = await file.text();
+      if (partlyUnreadable(text) && !confirm(`Part of ${file.name} is damaged and cannot be read. Import the rest without it?`)) return;
       update((st) => importJson(st, text, mode), `Imported ${file.name} (${mode}).`);
       setMessage(null);
     } catch (e) {

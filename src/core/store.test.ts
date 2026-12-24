@@ -11,6 +11,7 @@ import {
   importJson,
   load,
   migrate,
+  partlyUnreadable,
   preserveUnreadable,
   save,
   saveEdit,
@@ -262,6 +263,16 @@ describe("JSON backup", () => {
     const out = importJson(base, JSON.stringify({ version: 1, people: [changed, extra], meetings: [] }), "merge");
     expect(out.people.map((p) => p.name)).toEqual(["Alice M.", "Bruno Costa", "Bruno Costa"]);
     expect(out.people.map((p) => p.id)).toEqual(["demo-alice", "demo-bruno", "new"]);
+  });
+
+  test("a backup damaged in part is told from a whole one", () => {
+    const whole = JSON.parse(exportJson(demoState(NOW)));
+    expect(partlyUnreadable(JSON.stringify(whole))).toBe(false);
+    const [first, ...others] = whole.people;
+    expect(partlyUnreadable(JSON.stringify({ ...whole, people: [{ ...first, name: 7 }, ...others] }))).toBe(true);
+    expect(partlyUnreadable(JSON.stringify({ ...whole, people: [{ ...first, absences: [{ from: "x" }] }, ...others] }))).toBe(true);
+    // Not a backup at all: importJson refuses it.
+    expect(partlyUnreadable('{"hello":1}')).toBe(false);
   });
 
   test("invalid files throw ImportError", () => {
