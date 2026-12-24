@@ -322,6 +322,30 @@ describe("links that would freeze or break the page", () => {
   });
 });
 
+test("two people of the same name stay two when their calendars come one after the other", () => {
+  const alex = (id: string, email?: string): Person => ({
+    id,
+    name: "Alex",
+    ...(email ? { email } : {}),
+    kind: "member",
+    tags: [],
+    timeZone: "UTC",
+    weekly: [],
+    exceptions: [],
+    busy: [],
+    absences: [{ id: `${id}-away`, kind: "vacation", from: "2026-10-13", to: "2026-10-13" }],
+  });
+  const link = (p: Person) => buildCalendar([p], [], RANGE, "Team", "UTC");
+  const known = { ...emptyState("UTC"), people: [{ ...alex("local"), absences: [] }] };
+  const first = applyCalendar(known, link(alex("a", "a@example.com")), 42).state;
+  const second = applyCalendar(first, link(alex("b", "b@example.com")), 42);
+  expect(second.newPeople).toBe(1);
+  expect(second.state.people.map((p) => [p.email, p.absences.map((a) => a.id)])).toEqual([
+    ["a@example.com", ["a-away"]],
+    ["b@example.com", ["b-away"]],
+  ]);
+});
+
 describe("long texts", () => {
   const long = "é".repeat(500);
 

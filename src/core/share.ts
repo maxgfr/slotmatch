@@ -446,7 +446,12 @@ export function applyCalendar(state: AppState, cal: ShareCalendar, now: Ms): Cal
       byId.set(a.id, a);
       absences++;
     }
-    people[i] = { ...person, absences: [...byId.values()] };
+    people[i] = {
+      ...person,
+      // Kept as an answer keeps it, or the next link with someone of the same name would land on this person.
+      ...(sp.email && !person.email ? { email: sp.email } : {}),
+      absences: [...byId.values()],
+    };
     return person.id;
   });
 
