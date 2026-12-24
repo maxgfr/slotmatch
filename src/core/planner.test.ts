@@ -117,6 +117,31 @@ describe("planBatch", () => {
     expect(byCandidate).toEqual({ c1: ["bob"], c2: ["ann"] });
   });
 
+  test("finds the plan that needs a slot outside the best ones", () => {
+    // Ann has room for both only with c2 at 9:15 and c1 at 10:15, the last choice for c1.
+    const at = (startMin: number, endMin: number): WeeklyBlock => ({ day: 0 as const, startMin, endMin, level: "available" });
+    const people = [
+      person("ann", [block(0, 9, 12)], ["eng"]),
+      candidate("c1", [at(600, 675)]),
+      candidate("c2", [at(555, 660)]),
+    ];
+    const r = planBatch(input({ candidates: ["c1", "c2"], stepMin: 15, maxPerInterviewerPerDay: 2 }), people);
+    expect(r.unplaced).toEqual([]);
+    const byCandidate = Object.fromEntries(r.placements.map((p) => [p.candidateId, hhmm(p.slot.start)]));
+    expect(byCandidate).toEqual({ c1: "10:15", c2: "09:15" });
+  });
+
+  test("a search cut short does not claim that every slot was tried", () => {
+    const all = [block(0, 9, 12)];
+    const people = [person("ann", all, ["eng"]), ...["c1", "c2", "c3", "c4"].map((id) => candidate(id, all))];
+    const batch = { candidates: ["c1", "c2", "c3", "c4"], stepMin: 15 };
+    const cutShort = planBatch(input({ ...batch, budget: 3 }), people);
+    expect(cutShort.unplaced).toHaveLength(1);
+    expect(cutShort.unplaced[0]!.reason).toContain("not every combination was tried");
+    const whole = planBatch(input({ ...batch, budget: 100_000 }), people);
+    expect(whole.unplaced[0]!.reason).toStartWith("Every possible slot collides");
+  });
+
   test("a candidate with no common time is reported with a reason", () => {
     const people = [person("ann", [block(0, 9, 10)], ["eng"]), candidate("c1", [block(0, 14, 15)]), candidate("c2", [block(0, 9, 10)])];
     const r = planBatch(input({ candidates: ["c1", "c2"] }), people);

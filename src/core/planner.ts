@@ -41,16 +41,16 @@ export interface BatchResult {
   stats: { nodes: number; backtracks: number; complete: boolean };
 }
 
-/** Options tried per candidate: best slots, then panel variants of each. */
+/** Options tried first per candidate: best slots, then panel variants of each. */
 const SLOTS_PER_CANDIDATE = 6;
 const VARIANTS_PER_SLOT = 3;
 
-function variants(slot: RankedSlot): RankedSlot[] {
+function variants(slot: RankedSlot, limit: number): RankedSlot[] {
   const out: RankedSlot[] = [];
   slot.picks.forEach((group, i) => {
     group.forEach((pid, k) => {
       for (const alt of slot.alternates[i]!) {
-        if (out.length >= VARIANTS_PER_SLOT) return;
+        if (out.length >= limit) return;
         const picks = slot.picks.map((g, j) => (j === i ? g.map((x, m) => (m === k ? alt : x)) : g));
         const attendees = picks.flat();
         const alternates = slot.alternates.map((a, j) => (j === i ? [...a.filter((x) => x !== alt), pid] : a.filter((x) => x !== alt)));
@@ -64,7 +64,8 @@ function variants(slot: RankedSlot): RankedSlot[] {
 /**
  * Give each candidate one slot with a full panel, without double-booking
  * anyone and within the daily cap. Most constrained candidate first (fewest
- * valid slots), best-ranked option first, bounded backtracking on dead ends.
+ * valid slots), best-ranked option first, bounded backtracking on dead ends:
+ * among the best options of each first, then among all of them.
  */
 export function planBatch(input: BatchInput, people: readonly Person[], meetings: readonly Meeting[] = []): BatchResult {
   const tz = input.timeZone ?? "UTC";
@@ -82,6 +83,11 @@ export function planBatch(input: BatchInput, people: readonly Person[], meetings
     options: RankedSlot[];
     problems: string[];
   }
+
+  /** Second pass: every slot, not only the best ones. */
+  let wide = false;
+  /** Something was left untried: a dead end proves nothing. */
+  let cut = false;
 
   const optionsFor = (cid: string, tentative: readonly Meeting[]): Options => {
     const all = [...meetings, ...tentative];
@@ -112,9 +118,11 @@ export function planBatch(input: BatchInput, people: readonly Person[], meetings
       res.slots,
       { expanded: res.expanded, meetings: all, range: input.range, timeZone: tz, partOfDay: input.partOfDay, fixed: candidateSet },
       weights,
-      { limit: SLOTS_PER_CANDIDATE },
+      wide ? { limit: Infinity, dedupe: false } : { limit: SLOTS_PER_CANDIDATE },
     );
-    return { count: res.slots.length, options: ranked.flatMap((s) => [s, ...variants(s)]), problems: res.problems };
+    // Variants change one panel member at a time: a panel of two or more has other combinations.
+    if (!wide || ranked.some((s) => s.attendees.length > 2 && s.alternates.some((a) => a.length))) cut = true;
+    return { count: res.slots.length, options: ranked.flatMap((s) => [s, ...variants(s, wide ? Infinity : VARIANTS_PER_SLOT)]), problems: res.problems };
   };
 
   const toMeeting = (cid: string, slot: RankedSlot): Meeting => ({
@@ -172,7 +180,14 @@ export function planBatch(input: BatchInput, people: readonly Person[], meetings
     return false;
   };
 
-  const complete = search(pending, [], []);
+  let complete = search(pending, [], []);
+  if (!complete && nodes <= budget) {
+    wide = true;
+    cut = false;
+    complete = search(pending, [], []);
+    wide = false;
+  }
+  const exhaustive = !cut && nodes <= budget;
   let placements = best;
   if (!complete) {
     // Fall back to a greedy pass that skips whoever becomes impossible.
@@ -195,8 +210,9 @@ export function planBatch(input: BatchInput, people: readonly Person[], meetings
     if (!placedIds.has(cid)) {
       unplaced.push({
         candidateId: cid,
-        reason:
-          cap === undefined
+        reason: !exhaustive
+          ? "No place found next to the other interviews, but not every combination was tried: one may exist. Try fewer candidates or narrower dates."
+          : cap === undefined
             ? "Every possible slot collides with another candidate's interview."
             : "Every possible slot collides with another interview or hits a panel member's daily cap.",
       });
