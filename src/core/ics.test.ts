@@ -204,6 +204,12 @@ describe("parseIcs — edge cases", () => {
     expect(show(r)).toEqual(["2026-10-12T07:00 2026-10-12T08:00"]);
     expect(r.warnings).toHaveLength(1);
   });
+  test("an event whose end cannot be read is skipped with a warning", () => {
+    for (const end of ["DTEND:2026-10-12 10:00", "DURATION:one hour"]) {
+      const text = `BEGIN:VEVENT\nDTSTART:20261012T090000Z\n${end}\nEND:VEVENT`;
+      expect(parseIcs(text, { range: OCTOBER, defaultTimeZone: "UTC" })).toEqual({ events: [], warnings: ["Skipped an event without a readable end."] });
+    }
+  });
   test("garbage input yields nothing", () => {
     expect(parseIcs("hello\nworld", { range: OCTOBER, defaultTimeZone: "UTC" }).events).toEqual([]);
   });

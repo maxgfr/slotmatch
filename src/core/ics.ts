@@ -283,12 +283,18 @@ export function parseIcs(text: string, opts: ParseOptions): ParseResult {
     const startMs = stampToMs(start);
     if (dtend) {
       const end = tzOf(dtend);
-      if (!end) continue;
+      if (!end) {
+        warn("Skipped an event without a readable end.");
+        continue;
+      }
       if (start.allDay) lenDays = civilDay(end.y, end.m, end.d) - civilDay(start.y, start.m, start.d);
       else lenMs = stampToMs(end) - startMs;
     } else if (duration) {
       const d = parseDuration(duration.value);
-      if (!d) continue;
+      if (!d) {
+        warn("Skipped an event without a readable end.");
+        continue;
+      }
       lenDays = d.days;
       lenMs = d.ms;
     } else if (start.allDay) {
