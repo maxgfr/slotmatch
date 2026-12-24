@@ -153,6 +153,8 @@ interface Rule {
   count?: number;
   until?: Ms;
   byDay?: number[];
+  /** Day a week starts on, for every second week and the like: Monday unless the file says otherwise. */
+  weekStart: number;
 }
 
 function parseRule(value: string, tz: string, warn: (m: string) => void): Rule {
@@ -162,7 +164,11 @@ function parseRule(value: string, tz: string, warn: (m: string) => void): Rule {
       return [(k ?? "").toUpperCase(), v ?? ""];
     }),
   );
-  const rule: Rule = { freq: (parts.FREQ ?? "").toUpperCase(), interval: Math.max(1, Number(parts.INTERVAL ?? 1) || 1) };
+  const rule: Rule = {
+    freq: (parts.FREQ ?? "").toUpperCase(),
+    interval: Math.max(1, Number(parts.INTERVAL ?? 1) || 1),
+    weekStart: Math.max(0, WEEKDAYS.indexOf((parts.WKST ?? "").toUpperCase())),
+  };
   if (parts.COUNT) rule.count = Number(parts.COUNT);
   if (parts.UNTIL) {
     const s = parseStamp(parts.UNTIL, {}, tz, warn);
@@ -315,6 +321,7 @@ export function parseIcs(text: string, opts: ParseOptions): ParseResult {
     const n0 = civilDay(start.y, start.m, start.d);
     const w0 = civilWeekday(n0);
     const days = rule.byDay?.length ? rule.byDay : rule.freq === "WEEKLY" ? [w0] : undefined;
+    const firstWeek = n0 - ((w0 - rule.weekStart + 7) % 7);
     let count = 0;
     for (let offset = 0; offset < 366 * 30; offset++) {
       const n = n0 + offset;
@@ -322,7 +329,7 @@ export function parseIcs(text: string, opts: ParseOptions): ParseResult {
       const inPeriod =
         rule.freq === "DAILY"
           ? offset % rule.interval === 0
-          : Math.floor((n - (n0 - w0)) / 7) % rule.interval === 0;
+          : Math.floor((n - firstWeek) / 7) % rule.interval === 0;
       if (!inPeriod || (days && !days.includes(wd))) continue;
       const occStart = stampToMs(start, offset);
       if (rule.until !== undefined && occStart > rule.until) break;

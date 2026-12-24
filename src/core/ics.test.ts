@@ -187,6 +187,17 @@ describe("parseIcs — edge cases", () => {
     expect(show(r)).toEqual(["2026-10-12T09:00 2026-10-12T10:00 Board"]);
     expect(r.warnings[0]).toContain("MONTHLY");
   });
+  test("every other week counts from the week start of the file", () => {
+    const event = (wkst: string) =>
+      `BEGIN:VEVENT\nDTSTART:20270103T090000Z\nDTEND:20270103T100000Z\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;COUNT=4${wkst}\nEND:VEVENT`;
+    const days = (text: string) =>
+      parseIcs(text, { range: { start: utc("2027-01-01T00:00:00Z"), end: utc("2027-02-01T00:00:00Z") }, defaultTimeZone: "UTC" }).events.map((e) =>
+        iso(e.start).slice(5, 10),
+      );
+    expect(days(event(";WKST=SU"))).toEqual(["01-03", "01-04", "01-17", "01-18"]);
+    // Weeks start on Monday when the file does not say.
+    expect(days(event(""))).toEqual(["01-03", "01-11", "01-17", "01-25"]);
+  });
   test("unknown TZID falls back to the default zone with a warning", () => {
     const text = "BEGIN:VEVENT\nDTSTART;TZID=Mars/Olympus:20261012T090000\nDTEND;TZID=Mars/Olympus:20261012T100000\nEND:VEVENT";
     const r = parseIcs(text, { range: OCTOBER, defaultTimeZone: "Europe/Paris" });
