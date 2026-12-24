@@ -104,7 +104,8 @@ export function planBatch(input: BatchInput, people: readonly Person[], meetings
         timeZone: tz,
         requirements: [{ kind: "person", id: cid }, ...input.requirements],
       },
-      people,
+      // Panels are made of members: an external who shares their tag is not an interviewer.
+      people.filter((p) => p.kind === "member" || p.id === cid),
       { meetings: all, exclude, rank: (id) => load(id, input.range.start) },
     );
     const ranked = rankSlots(

@@ -52,6 +52,13 @@ describe("planBatch", () => {
     }
   });
 
+  test("an external person with the panel's tag is not an interviewer", () => {
+    const people = [person("ann", [], ["eng"]), person("guest", [block(0, 9, 12)], ["eng"], "external"), candidate("c1", [block(0, 9, 12)])];
+    const r = planBatch(input({ candidates: ["c1"] }), people);
+    expect(r.placements).toEqual([]);
+    expect(r.unplaced.map((u) => u.candidateId)).toEqual(["c1"]);
+  });
+
   test("respects existing meetings and the buffer", () => {
     const people = [person("ann", [block(0, 9, 12)], ["eng"]), candidate("c1", [block(0, 9, 12)])];
     const meetings = [{ id: "m", title: "", start: utc("2026-10-12T09:00:00Z"), end: utc("2026-10-12T10:00:00Z"), attendeeIds: ["ann"], createdAt: 0 }];
