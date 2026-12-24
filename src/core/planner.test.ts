@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { isBooked, noLongerFree } from "./match";
 import type { Interval, Meeting, Person, WeeklyBlock } from "./model";
-import { planBatch, type BatchInput } from "./planner";
+import { overDailyCap, planBatch, type BatchInput } from "./planner";
 
 const utc = (iso: string) => Date.parse(iso);
 const hhmm = (ms: number) => new Date(ms).toISOString().slice(11, 16);
@@ -153,6 +153,21 @@ test("a plan that placed nobody is not booked", () => {
   expect(isBooked([], [])).toBe(false);
   const meeting: Meeting = { id: "m", title: "", ...MONDAY, attendeeIds: ["eve"], createdAt: 0 };
   expect([isBooked([meeting], []), isBooked([meeting], [meeting])]).toEqual([false, true]);
+});
+
+test("a plan is not booked over the daily cap once another interview was booked that day", () => {
+  const people = [candidate("cara", [block(0, 9, 11)]), person("eve", [block(0, 9, 17)], ["eng"])];
+  const mine = planBatch(input({ candidates: ["cara"], maxPerInterviewerPerDay: 1 }), people).placements.map(
+    (p): Meeting => ({ id: "mine", title: "", start: p.slot.start, end: p.slot.end, attendeeIds: p.slot.attendees, createdAt: 0 }),
+  );
+  const at = (day: string, id: string, who: string): Meeting => ({ id, title: "", start: utc(`${day}T15:00:00Z`), end: utc(`${day}T16:00:00Z`), attendeeIds: [who], createdAt: 0 });
+  const over = (booked: Meeting[], cap = 1) => overDailyCap(mine, booked, ["cara"], cap, "UTC").map((m) => m.id);
+  const afternoon = at("2026-10-12", "theirs", "eve");
+  expect(noLongerFree(mine, people, [afternoon])).toEqual([]);
+  expect(over([afternoon])).toEqual(["mine"]);
+  expect(over([afternoon], 2)).toEqual([]);
+  // Another day, the candidate's own meetings, or this very plan already booked do not count.
+  expect(over([at("2026-10-13", "later", "eve"), at("2026-10-12", "call", "cara"), ...mine])).toEqual([]);
 });
 
 describe("noLongerFree", () => {

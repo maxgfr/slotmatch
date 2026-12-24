@@ -205,3 +205,19 @@ export function planBatch(input: BatchInput, people: readonly Person[], meetings
   placements = [...placements].sort((a, b) => a.slot.start - b.slot.start);
   return { placements, unplaced, stats: { nodes, backtracks, complete: complete && unplaced.length === 0 } };
 }
+
+/**
+ * The meetings about to be booked that would take a panel member over the daily
+ * cap, counting what was booked since the plan was made (in another tab).
+ */
+export function overDailyCap(planned: readonly Meeting[], booked: readonly Meeting[], candidates: readonly string[], cap: number, timeZone: string): Meeting[] {
+  const day = (t: Ms) => {
+    const p = localParts(t, timeZone);
+    return `${p.year}-${p.month}-${p.day}`;
+  };
+  const ids = new Set(planned.map((m) => m.id));
+  const all = [...booked.filter((m) => !ids.has(m.id)), ...planned];
+  return planned.filter((m) =>
+    m.attendeeIds.some((id) => !candidates.includes(id) && all.filter((x) => x.attendeeIds.includes(id) && day(x.start) === day(m.start)).length > cap),
+  );
+}

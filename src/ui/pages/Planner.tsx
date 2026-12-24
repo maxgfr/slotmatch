@@ -2,7 +2,7 @@ import { useState } from "react";
 import { exportIcs } from "../../core/ics";
 import { isBooked, noLongerFree } from "../../core/match";
 import type { Meeting, Requirement } from "../../core/model";
-import { planBatch, type BatchResult } from "../../core/planner";
+import { overDailyCap, planBatch, type BatchResult } from "../../core/planner";
 import { newId } from "../../core/store";
 import { href } from "../router";
 import { download, fmtMinutes, fmtSlot, isoDate, notBefore, NumberInput, useSessionState, useStore } from "../state";
@@ -145,6 +145,7 @@ export function PlannerPage() {
                 let taken: Meeting[] = [];
                 update((s) => {
                   taken = noLongerFree(result.meetings, s.people, s.meetings, form.bufferMin);
+                  if (!taken.length && form.cap > 0) taken = overDailyCap(result.meetings, s.meetings, candidates, form.cap, tz);
                   return taken.length ? s : { ...s, meetings: [...s.meetings.filter((m) => !booking.has(m.id)), ...result.meetings] };
                 }, `Booked ${length} ${length === 1 ? "interview" : "interviews"}.`);
                 setResult({ ...result, taken });
