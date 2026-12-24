@@ -397,6 +397,9 @@ export interface CalendarImport {
   meetings: number;
 }
 
+/** The text known here when the link carries the same one, cut to its length. */
+const uncut = (known: string | undefined, shared: string) => (known !== undefined && cut(known) === shared ? known : shared);
+
 const norm = (s: string) => s.trim().toLowerCase();
 
 /**
@@ -441,8 +444,10 @@ export function applyCalendar(state: AppState, cal: ShareCalendar, now: Ms): Cal
     claimed.add(i);
     const person = people[i]!;
     const byId = new Map(person.absences.map((a) => [a.id, a]));
-    for (const a of sp.absences) {
-      if (JSON.stringify(byId.get(a.id)) === JSON.stringify(a)) continue;
+    for (const shared of sp.absences) {
+      const old = byId.get(shared.id);
+      const a = shared.note ? { ...shared, note: uncut(old?.note, shared.note) } : shared;
+      if (JSON.stringify(old) === JSON.stringify(a)) continue;
       byId.set(a.id, a);
       absences++;
     }
@@ -463,7 +468,7 @@ export function applyCalendar(state: AppState, cal: ShareCalendar, now: Ms): Cal
     const kept = (old?.attendeeIds ?? []).filter((id) => attending.includes(id) || !localIds.includes(id));
     const m: Meeting = {
       id: sm.id,
-      title: sm.title,
+      title: uncut(old?.title, sm.title),
       start: sm.start,
       end: sm.end,
       attendeeIds: [...new Set([...kept, ...attending])],

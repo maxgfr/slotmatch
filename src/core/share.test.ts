@@ -373,4 +373,25 @@ describe("long texts", () => {
     expect(await decodeCalendar(await encodeCalendar(cal))).toEqual(cal);
     expect(cal.people[0]!.absences[0]!.note).toHaveLength(200);
   });
+
+  test("opening one's own calendar link does not shorten the notes and titles kept here", async () => {
+    const person: Person = {
+      id: "p",
+      name: "Alice",
+      kind: "member",
+      tags: [],
+      timeZone: "UTC",
+      weekly: [],
+      exceptions: [],
+      busy: [],
+      absences: [{ id: "a", kind: "other", from: "2026-10-13", to: "2026-10-13", note: long }],
+    };
+    const meeting: Meeting = { id: "m", title: long, start: RANGE.start, end: RANGE.start + H, attendeeIds: ["p"], createdAt: 0 };
+    const state = { ...emptyState("UTC"), people: [person], meetings: [meeting] };
+    const cal = await decodeCalendar(await encodeCalendar(buildCalendar([person], [meeting], RANGE, "Team", "UTC")));
+    expect(applyCalendar(state, cal, 42)).toEqual({ state, newPeople: 0, absences: 0, meetings: 0 });
+    // Words changed by the sender still arrive.
+    cal.meetings[0]!.title = "Renamed";
+    expect(applyCalendar(state, cal, 42).state.meetings[0]!.title).toBe("Renamed");
+  });
 });
