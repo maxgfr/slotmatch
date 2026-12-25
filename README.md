@@ -107,3 +107,7 @@ The workflow `.github/workflows/pages.yml` tests, typechecks, builds and deploys
 - Repeats other than daily and weekly (monthly, yearly) are imported once, with a warning.
 - Data lives in one browser. Use the JSON backup to move it.
 - The grid paints in 30-minute cells; matching runs at 15-minute precision.
+
+## License
+
+[MIT](LICENSE)
